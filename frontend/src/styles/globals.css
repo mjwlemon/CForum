@@ -532,6 +532,21 @@ select option:checked {
 	color: #ffffff;
 }
 
+/* ─────────── 9. 浮层菜单不被下一张卡片盖住 ─────────── */
+/* 玻璃卡片带 backdrop-filter，会各自建立层叠上下文，
+   菜单自身的 z-50 出不了所在卡片。这里把"内含浮层"的卡片整体提到上层。 */
+[class*="bg-card"]:has([class*="z-50"]) {
+	position: relative;
+	z-index: 30;
+}
+
+/* 下拉面板本身也被玻璃化了，底色太透会跟下层文字叠在一起，这里加深一些 */
+[class*="z-50"][class*="bg-background"] {
+	background-color: rgba(10, 12, 18, 0.92) !important;
+	-webkit-backdrop-filter: blur(18px) saturate(150%);
+	backdrop-filter: blur(18px) saturate(150%);
+}
+
 /* ════════════════════════════════════════════════════════════════════════
    可选微调（不用就删）
    ────────────────────────────────────────────────────────────────────────
