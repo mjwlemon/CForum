@@ -5,6 +5,29 @@ import { uploadImage, deleteImage, listAllKeys, getPublicUrl, getKeyFromUrl, S3E
 import * as OTPAuth from 'otpauth';
 import { Security, UserPayload } from './security';
 
+let messagesTableReady = false;
+
+// In-site inbox table: suggestions from visitors land here for the admins.
+async function ensureMessagesTable(db: any) {
+	if (messagesTableReady) return;
+	await db.prepare(
+		`CREATE TABLE IF NOT EXISTS messages (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	to_user_id INTEGER NOT NULL,
+	from_user_id INTEGER,
+	from_name TEXT,
+	kind TEXT DEFAULT 'suggest',
+	title TEXT,
+	content TEXT NOT NULL,
+	contact TEXT,
+	ip TEXT,
+	is_read INTEGER DEFAULT 0,
+	created_at TEXT DEFAULT (datetime('now'))
+)`
+	).run();
+	messagesTableReady = true;
+}
+
 interface DBUser {
     id: number;
     email: string;
@@ -505,44 +528,105 @@ export default {
 				if (content.length < 4) return jsonResponse({ error: '内容太短，请多写几个字' }, 400);
 				if (content.length > 2000) return jsonResponse({ error: '内容过长（最多 2000 字）' }, 400);
 
-				await env.cforum_db.prepare(
-					`CREATE TABLE IF NOT EXISTS suggestions (
-	id INTEGER PRIMARY KEY AUTOINCREMENT,
-	content TEXT NOT NULL,
-	contact TEXT,
-	page TEXT,
-	ip TEXT,
-	created_at TEXT DEFAULT (datetime('now'))
-)`
-				).run();
+				await ensureMessagesTable(env.cforum_db);
 
 				const recent = await env.cforum_db
-					.prepare("SELECT id FROM suggestions WHERE ip = ? AND created_at > datetime('now', '-30 seconds') LIMIT 1")
+					.prepare("SELECT id FROM messages WHERE ip = ? AND created_at > datetime('now', '-30 seconds') LIMIT 1")
 					.bind(ip)
 					.first();
 				if (recent) return jsonResponse({ error: '发送太频繁，请稍后再试' }, 429);
 
-				const { success } = await env.cforum_db
-					.prepare('INSERT INTO suggestions (content, contact, page, ip) VALUES (?, ?, ?, ?)')
-					.bind(content, contact || null, sourcePage || null, ip)
-					.run();
+				// Deliver into the admins' in-site inbox.
+				const admins = await env.cforum_db.prepare("SELECT id FROM users WHERE role = 'admin'").all<any>();
+				const targets = (admins.results || [])
+					.map((row: any) => Number(row.id))
+					.filter((id: number) => Number.isFinite(id));
+				if (!targets.length) return jsonResponse({ error: '站点还没有管理员账号，暂时无法接收建议' }, 503);
 
-				// Mail delivery failure must not lose the suggestion: it is already stored above.
-				const target = String((env as any).SUGGEST_TO || '1547848146@qq.com');
-				const esc = (v: string) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-				const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.75;color:#111">
-	<div style="font-size:16px;font-weight:600;margin-bottom:10px">CForum · 版块建议</div>
-	<div style="white-space:pre-wrap;padding:12px 14px;border-radius:10px;background:#f4f5f7">${esc(content)}</div>
-	<div style="margin-top:12px;color:#666;font-size:13px">联系方式：${esc(contact || '未填写')}<br>来源页面：${esc(sourcePage || '-')}<br>IP：${esc(ip)}<br>时间：${new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</div>
-</div>`;
-				// Answer right away; delivery continues in the background so a slow SMTP handshake cannot stall the request.
-				ctx.waitUntil(
-					sendEmail(target, `【CForum】新版块建议：${content.slice(0, 20).replace(/\s+/g, ' ')}`, html, env).catch((mailErr) => {
-						console.error('suggest mail failed:', mailErr);
-					})
+				const title = `版块建议：${content.slice(0, 20).replace(/\s+/g, ' ')}`;
+				await env.cforum_db.batch(
+					targets.map((uid: number) =>
+						env.cforum_db
+							.prepare(
+								'INSERT INTO messages (to_user_id, from_user_id, from_name, kind, title, content, contact, ip) VALUES (?, NULL, ?, ?, ?, ?, ?, ?)'
+							)
+							.bind(uid, '匿名访客', 'suggest', title, content, contact || null, ip)
+					)
 				);
 
-				return jsonResponse({ success });
+				return jsonResponse({ success: true, delivered: targets.length });
+			} catch (e) {
+				return handleError(e);
+			}
+		}
+
+		// --- IN-SITE MESSAGES ---
+
+		if (url.pathname === '/api/messages/unread' && method === 'GET') {
+			try {
+				const user = await authenticate(request);
+				await ensureMessagesTable(env.cforum_db);
+				const row = await env.cforum_db
+					.prepare('SELECT COUNT(*) AS c FROM messages WHERE to_user_id = ? AND is_read = 0')
+					.bind(user.id)
+					.first<any>();
+				return jsonResponse({ count: Number(row?.c || 0) });
+			} catch (e) {
+				return jsonResponse({ count: 0 });
+			}
+		}
+
+		if (url.pathname === '/api/messages/read-all' && method === 'POST') {
+			try {
+				const user = await authenticate(request);
+				await ensureMessagesTable(env.cforum_db);
+				await env.cforum_db
+					.prepare('UPDATE messages SET is_read = 1 WHERE to_user_id = ? AND is_read = 0')
+					.bind(user.id)
+					.run();
+				return jsonResponse({ success: true });
+			} catch (e) {
+				return handleError(e);
+			}
+		}
+
+		if (url.pathname === '/api/messages' && method === 'GET') {
+			try {
+				const user = await authenticate(request);
+				await ensureMessagesTable(env.cforum_db);
+				const rows = await env.cforum_db
+					.prepare('SELECT * FROM messages WHERE to_user_id = ? ORDER BY id DESC LIMIT 100')
+					.bind(user.id)
+					.all<any>();
+				return jsonResponse(rows.results || []);
+			} catch (e) {
+				return handleError(e);
+			}
+		}
+
+		const messageReadMatch = url.pathname.match(/^\/api\/messages\/(\d+)\/read$/);
+		if (messageReadMatch && method === 'POST') {
+			try {
+				const user = await authenticate(request);
+				await env.cforum_db
+					.prepare('UPDATE messages SET is_read = 1 WHERE id = ? AND to_user_id = ?')
+					.bind(messageReadMatch[1], user.id)
+					.run();
+				return jsonResponse({ success: true });
+			} catch (e) {
+				return handleError(e);
+			}
+		}
+
+		const messageDeleteMatch = url.pathname.match(/^\/api\/messages\/(\d+)$/);
+		if (messageDeleteMatch && method === 'DELETE') {
+			try {
+				const user = await authenticate(request);
+				await env.cforum_db
+					.prepare('DELETE FROM messages WHERE id = ? AND to_user_id = ?')
+					.bind(messageDeleteMatch[1], user.id)
+					.run();
+				return jsonResponse({ success: true });
 			} catch (e) {
 				return handleError(e);
 			}
@@ -2036,6 +2120,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				pathname === '/admin' ? '/admin.html' :
 				pathname === '/post' ? '/post.html' :
 				pathname === '/boards' ? '/boards.html' :
+				pathname === '/messages' ? '/messages.html' :
 				pathname;
 
 			const assetUrl = new URL(request.url);
