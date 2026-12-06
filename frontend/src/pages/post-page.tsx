@@ -13,6 +13,48 @@ import { getToken, getUser } from '@/lib/auth';
 import { attachFancybox, highlightCodeBlocks, renderMarkdownToHtml } from '@/lib/markdown';
 import { validateText } from '@/lib/validators';
 
+function formatFileSize(bytes: number) {
+	if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+	if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+	return `${bytes} B`;
+}
+
+function uploadWithProgress(file: File, onProgress: (pct: number) => void): Promise<any> {
+	return new Promise((resolve, reject) => {
+		const formData = new FormData();
+		formData.append('file', file);
+		formData.append('type', 'post');
+		const xhr = new XMLHttpRequest();
+		xhr.open('POST', '/api/upload');
+		try {
+			const headers = getSecurityHeaders('POST', null) as unknown as Record<string, string>;
+			Object.keys(headers || {}).forEach((k) => xhr.setRequestHeader(k, String((headers as any)[k])));
+		} catch (e) {
+			/* header helper unavailable, continue without custom headers */
+		}
+		xhr.upload.onprogress = (ev) => {
+			if (ev.lengthComputable) onProgress(Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
+		};
+		xhr.onload = () => {
+			let payload: any = null;
+			try {
+				payload = JSON.parse(xhr.responseText || '{}');
+			} catch (e) {
+				payload = null;
+			}
+			if (xhr.status >= 200 && xhr.status < 300) {
+				onProgress(100);
+				resolve(payload || {});
+			} else {
+				reject(new Error(payload?.error || `上传失败 (${xhr.status})`));
+			}
+		};
+		xhr.onerror = () => reject(new Error('网络错误，上传中断'));
+		xhr.ontimeout = () => reject(new Error('上传超时'));
+		xhr.send(formData);
+	});
+}
+
 export function PostPage() {
 	const token = getToken();
 	const user = React.useMemo(() => getUser(), [token]);
@@ -40,6 +82,7 @@ export function PostPage() {
 	const [editError, setEditError] = React.useState('');
 	const [uploadLoading, setUploadLoading] = React.useState(false);
 	const [uploadError, setUploadError] = React.useState('');
+	const [uploadPct, setUploadPct] = React.useState(0);
 	const editContentRef = React.useRef<HTMLTextAreaElement | null>(null);
 
 	function insertIntoEditContent(insertText: string) {
@@ -474,49 +517,53 @@ export function PostPage() {
 											</div>
 											<Textarea ref={editContentRef} value={editContent} onChange={(e) => setEditContent(e.target.value)} rows={10} />
 										</div>
-                        {/* upload image when editing */}
+                        {/* upload image or attachment when editing */}
                         <div className="space-y-2">
-                            <label className="block text-sm font-medium text-muted-foreground">上传图片</label>
+                            <label className="block text-sm font-medium text-muted-foreground">上传图片或附件（图片 ≤2MB，文件 ≤50MB）</label>
                             <input
                                 type="file"
-                                accept="image/*"
                                 className="block w-full text-sm"
                                 onChange={async (e) => {
-                                    const file = e.target.files && e.target.files[0];
+                                    const input = e.target;
+                                    const file = input.files && input.files[0];
                                     if (!file) return;
+                                    input.value = '';
                                     setEditError('');
-                                    if (file.size > 2 * 1024 * 1024) {
-                                        setEditError('文件过大 (最大 2MB)');
+                                    const isImage = (file.type || '').startsWith('image/');
+                                    const limit = isImage ? 2 * 1024 * 1024 : 50 * 1024 * 1024;
+                                    if (file.size > limit) {
+                                        setEditError(isImage ? '图片过大（最大 2MB）' : '文件过大（最大 50MB）');
                                         return;
                                     }
                                     setUploadLoading(true);
+                                    setUploadPct(0);
                                     try {
-                                        const formData = new FormData();
-                                        formData.append('file', file);
-                                        formData.append('type', 'post');
-                                        const res = await fetch('/api/upload', {
-                                            method: 'POST',
-                                            headers: getSecurityHeaders('POST', null),
-                                            body: formData,
-                                        });
-                                        const data = await res.json();
-                                        if (!res.ok) throw new Error(data?.error || '上传失败');
-                                        // insert link at cursor and show preview
-                                        insertIntoEditContent(`
+                                        const data: any = await uploadWithProgress(file, setUploadPct);
+                                        if (isImage) {
+                                            insertIntoEditContent(`
 
 ![](${data.url})
 
 `);
-                                        setEditPreviewOpen(true);
+                                            setEditPreviewOpen(true);
+                                        } else {
+                                            const label = (file.name || '附件').replace(/[[\]]/g, '');
+                                            insertIntoEditContent(`
+
+📎 [${label}（${formatFileSize(file.size)}）](${data.url}?download=${encodeURIComponent(file.name || 'download')})
+
+`);
+                                        }
                                     } catch (err: any) {
                                         setEditError(String(err?.message || err));
                                     } finally {
                                         setUploadLoading(false);
+                                        setUploadPct(0);
                                     }
                                 }}
                             />
                             {uploadError ? <div className="text-sm text-destructive">{uploadError}</div> : null}
-                            {uploadLoading ? <div className="text-sm text-muted-foreground">上传中…</div> : null}
+                            {uploadLoading ? <div className="text-sm text-muted-foreground">上传中…{uploadPct > 0 ? ` ${uploadPct}%` : ''}</div> : null}
                         </div>
 										{editPreviewOpen ? (
 <div className="rounded-md border bg-muted/20 p-3">
