@@ -59,7 +59,8 @@ export function BoardsPage() {
 	const [suggestOk, setSuggestOk] = React.useState(false);
 	const [turnstileToken, setTurnstileToken] = React.useState('');
 	const [turnstileResetKey, setTurnstileResetKey] = React.useState(0);
-	const turnstileActive = !!config?.turnstile_enabled && !!config?.turnstile_site_key;
+	// 提建议不再要求人机验证（仅注册/登录/找回密码保留）
+	const turnstileActive = false;
 
 	async function submitSuggestion() {
 		const text = suggestContent.trim();

@@ -326,7 +326,8 @@ export function IndexPage() {
 
 	const enabled = !!config?.turnstile_enabled;
 	const siteKey = config?.turnstile_site_key || '';
-	const turnstileActive = enabled && !!siteKey;
+	// 评论/发帖不再要求人机验证（仅注册/登录/找回密码保留）
+	const turnstileActive = false;
 
 	const fetchCategories = React.useCallback(async () => {
 		try {
