@@ -1,0 +1,52 @@
+name: D1 Backup
+
+# 每天 UTC 18:00（北京时间凌晨 2 点）自动导出，也可在 Actions 页面手动触发
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Export D1 database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          STAMP="$(date -u +%Y%m%d-%H%M)"
+          npx --yes wrangler@3 d1 export cforum-db --remote --output="./d1.sql"
+          gzip -9 "./d1.sql"
+          mv "./d1.sql.gz" "d1-${STAMP}.sql.gz"
+          echo "BACKUP_FILE=d1-${STAMP}.sql.gz" >> "$GITHUB_ENV"
+          ls -lh ./*.sql.gz
+
+      # R2 上传失败不影响主备份：下面仍会把产物存成 artifact
+      - name: Upload to R2 (long-term)
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@3 r2 object put "cforum-images/backups/d1/${BACKUP_FILE}" --file "./${BACKUP_FILE}"
+          echo "已上传到 R2: cforum-images/backups/d1/${BACKUP_FILE}"
+
+      - name: Upload as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: d1-backup
+          path: ./*.sql.gz
+          retention-days: 30
