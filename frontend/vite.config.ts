@@ -27,7 +27,8 @@ export default defineConfig({
 				post: path.resolve(__dirname, 'pages', 'post.html'),
 				settings: path.resolve(__dirname, 'pages', 'settings.html'),
 				admin: path.resolve(__dirname, 'pages', 'admin.html'),
-				boards: path.resolve(__dirname, 'pages', 'boards.html')
+				boards: path.resolve(__dirname, 'pages', 'boards.html'),
+				messages: path.resolve(__dirname, 'pages', 'messages.html')
 			}
 		}
 	},
