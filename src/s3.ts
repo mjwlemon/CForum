@@ -99,7 +99,7 @@ export function getKeyFromUrl(env: S3Env, imageUrl: string): string | null {
     // R2 binding: accept raw key, /r2/... path, or full URL containing /r2/...
     if (env.BUCKET) {
         if (!imageUrl.includes('://') && !imageUrl.startsWith('/')) return imageUrl;
-        if (imageUrl.startsWith('/r2/')) return imageUrl.slice('/r2/'.length);
+        if (imageUrl.startsWith('/r2/')) return imageUrl.slice('/r2/'.length).split('?')[0].split('#')[0];
         if (env.R2_PUBLIC_BASE_URL) {
             const base = env.R2_PUBLIC_BASE_URL.replace(/\/+$/, '');
             if (imageUrl.startsWith(base + '/')) return imageUrl.slice(base.length + 1);
@@ -145,6 +145,21 @@ export async function deleteImage(env: S3Env, imageUrl: string, expectedOwnerId?
     const url = `${env.AWS_ENDPOINT.replace(/\/+$/, '')}/${env.AWS_BUCKET}/${key}`;
     const res = await s3.fetch(url, { method: 'DELETE' });
     return res.ok;
+}
+
+export async function getUserStorageBytes(env: S3Env, userId: string | number): Promise<number> {
+    // Sum of every object under usr/<id>/ , used to enforce a per-account quota.
+    if (!env.BUCKET) return 0;
+    const pathPrefix = (env.AWS_PATH_PREFIX || '').replace(/^\/+|\/+$/g, '');
+    const prefix = `${pathPrefix ? pathPrefix + '/' : ''}usr/${userId}/`;
+    let total = 0;
+    let cursor: string | undefined = undefined;
+    do {
+        const listed = await env.BUCKET.list({ prefix, cursor, limit: 1000 });
+        for (const object of listed.objects) total += object.size;
+        cursor = listed.truncated ? listed.cursor : undefined;
+    } while (cursor);
+    return total;
 }
 
 export async function listAllKeys(env: S3Env): Promise<string[]> {

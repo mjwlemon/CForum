@@ -1,7 +1,7 @@
 
 import { sendEmail } from './smtp';
 import { generateIdenticon } from './identicon';
-import { uploadImage, deleteImage, listAllKeys, getPublicUrl, getKeyFromUrl, S3Env } from './s3';
+import { uploadImage, deleteImage, listAllKeys, getPublicUrl, getKeyFromUrl, getUserStorageBytes, S3Env } from './s3';
 import * as OTPAuth from 'otpauth';
 import { Security, UserPayload } from './security';
 
@@ -59,16 +59,20 @@ interface DBUserTotp { totp_secret: string; }
 interface DBCount { count: number; }
 interface DBSetting { value: string; }
 
-// Utility to extract image URLs from Markdown content
+// Utility to extract stored-file URLs from Markdown content.
+// Covers inline images (![alt](url)) and plain attachments ([name](url?download=...)),
+// so that deleting/editing a post reclaims every object it uploaded.
 function extractImageUrls(content: string): string[] {
 	if (!content) return [];
 	const urls: string[] = [];
-	const regex = /!\[.*?\]\((.*?)\)/g;
+	const regex = /!?\[[^\]]*\]\(([^)\s]+)\)/g;
 	let match;
 	while ((match = regex.exec(content)) !== null) {
-		urls.push(match[1]);
+		const raw = match[1].split('#')[0].split('?')[0];
+		if (!raw.includes('/r2/') && !raw.includes('/usr/')) continue;
+		urls.push(raw);
 	}
-	return urls;
+	return Array.from(new Set(urls));
 }
 
 // Utility to hash password
@@ -497,6 +501,20 @@ export default {
 					);
 				}
 
+				// Per-account storage quota: the R2 free tier is 10GB for the whole site.
+				const USER_STORAGE_QUOTA = 300 * 1024 * 1024;
+				if ((env as any).BUCKET) {
+					const usedBytes = await getUserStorageBytes(env as unknown as S3Env, userId);
+					if (usedBytes + file.size > USER_STORAGE_QUOTA) {
+						const mb = (n: number) => (n / 1024 / 1024).toFixed(1) + 'MB';
+						console.warn(`[Quota] user ${userId} over limit: ${usedBytes} + ${file.size}`);
+						return jsonResponse({
+							error: `存储空间不足：已用 ${mb(usedBytes)}，上限 ${mb(USER_STORAGE_QUOTA)}。请先删除一些旧帖子或附件。`,
+							used: usedBytes,
+							quota: USER_STORAGE_QUOTA
+						}, 413);
+					}
+				}
 				const imageKey = await uploadImage(env as unknown as S3Env, file, userId, postId.toString(), type as 'post' | 'avatar');
 			const publicBase = (env as any).BUCKET ? `${getBaseUrl()}/r2` : undefined;
 			const imageUrl = getPublicUrl(env as unknown as S3Env, imageKey, publicBase);
@@ -1852,7 +1870,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				if (hasInvisibleCharacters(title) || hasInvisibleCharacters(content)) return jsonResponse({ error: 'Title or content contains invalid invisible characters' }, 400);
 
 				// Check ownership or admin
-				const post = await env.cforum_db.prepare('SELECT author_id FROM posts WHERE id = ?').bind(postId).first();
+				const post = await env.cforum_db.prepare('SELECT author_id, content FROM posts WHERE id = ?').bind(postId).first();
 				if (!post) return jsonResponse({ error: 'Post not found' }, 404);
 
 				// Use userPayload for RBAC
@@ -1869,6 +1887,17 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				if (category_id) {
 					const category = await env.cforum_db.prepare('SELECT id FROM categories WHERE id = ?').bind(category_id).first();
 					if (!category) return jsonResponse({ error: 'Category not found' }, 400);
+				}
+
+				// Reclaim attachment objects the author dropped while editing.
+				const prevUrls = extractImageUrls(String((post as any).content || ''));
+				const nextUrls = new Set(extractImageUrls(content));
+				const removedUrls = prevUrls.filter(u => !nextUrls.has(u));
+				if (removedUrls.length > 0) {
+					ctx.waitUntil(
+						Promise.all(removedUrls.map(u => deleteImage(env as unknown as S3Env, u, (post as any).author_id)))
+							.catch(err => console.error('Failed to delete removed attachments', err))
+					);
 				}
 
 				await env.cforum_db.prepare(
