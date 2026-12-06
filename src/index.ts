@@ -489,6 +489,65 @@ export default {
 			}
 		}
 
+		// POST /api/suggest (board suggestion -> owner mailbox)
+		if (url.pathname === '/api/suggest' && method === 'POST') {
+			try {
+				const body = await request.json() as any;
+				const ip = request.headers.get('CF-Connecting-IP') || '127.0.0.1';
+				if (!(await checkTurnstile(body, ip))) {
+					return jsonResponse({ error: 'Turnstile verification failed' }, 403);
+				}
+
+				const content = String(body?.content || '').trim();
+				const contact = String(body?.contact || '').trim().slice(0, 120);
+				const sourcePage = String(body?.page || '').trim().slice(0, 200);
+
+				if (content.length < 4) return jsonResponse({ error: '内容太短，请多写几个字' }, 400);
+				if (content.length > 2000) return jsonResponse({ error: '内容过长（最多 2000 字）' }, 400);
+
+				await env.cforum_db.prepare(
+					`CREATE TABLE IF NOT EXISTS suggestions (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	content TEXT NOT NULL,
+	contact TEXT,
+	page TEXT,
+	ip TEXT,
+	created_at TEXT DEFAULT (datetime('now'))
+)`
+				).run();
+
+				const recent = await env.cforum_db
+					.prepare("SELECT id FROM suggestions WHERE ip = ? AND created_at > datetime('now', '-30 seconds') LIMIT 1")
+					.bind(ip)
+					.first();
+				if (recent) return jsonResponse({ error: '发送太频繁，请稍后再试' }, 429);
+
+				const { success } = await env.cforum_db
+					.prepare('INSERT INTO suggestions (content, contact, page, ip) VALUES (?, ?, ?, ?)')
+					.bind(content, contact || null, sourcePage || null, ip)
+					.run();
+
+				// Mail delivery failure must not lose the suggestion: it is already stored above.
+				const target = String((env as any).SUGGEST_TO || '1547848146@qq.com');
+				const esc = (v: string) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+				const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.75;color:#111">
+	<div style="font-size:16px;font-weight:600;margin-bottom:10px">CForum · 版块建议</div>
+	<div style="white-space:pre-wrap;padding:12px 14px;border-radius:10px;background:#f4f5f7">${esc(content)}</div>
+	<div style="margin-top:12px;color:#666;font-size:13px">联系方式：${esc(contact || '未填写')}<br>来源页面：${esc(sourcePage || '-')}<br>IP：${esc(ip)}<br>时间：${new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</div>
+</div>`;
+				// Answer right away; delivery continues in the background so a slow SMTP handshake cannot stall the request.
+				ctx.waitUntil(
+					sendEmail(target, `【CForum】新版块建议：${content.slice(0, 20).replace(/\s+/g, ' ')}`, html, env).catch((mailErr) => {
+						console.error('suggest mail failed:', mailErr);
+					})
+				);
+
+				return jsonResponse({ success });
+			} catch (e) {
+				return handleError(e);
+			}
+		}
+
 		// --- AUTH ROUTES ---
 
 		// POST /api/login
