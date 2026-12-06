@@ -386,7 +386,7 @@ body::before {
 	background-repeat: no-repeat, no-repeat;
 	animation: cf-drift 64s ease-in-out infinite alternate;
 	/* 壁纸本身很暗，提亮后才透得出来 */
-	filter: brightness(1.85) saturate(1.10) contrast(1.04);
+	filter: brightness(1.52) saturate(1.06) contrast(1.08);
 	will-change: transform;
 }
 
@@ -400,7 +400,7 @@ body::after {
 	pointer-events: none;
 	background-image:
 		/* 冷调颗粒，玻璃质感的关键 */
-		url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.42'/%3E%3C/svg%3E"),
+		url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.24'/%3E%3C/svg%3E"),
 		/* 人物身后的冷光 */
 		radial-gradient(44% 38% at 50% 32%, rgba(158, 196, 255, 0.14), transparent 72%),
 		radial-gradient(30% 26% at 8% 76%, rgba(96, 132, 214, 0.08), transparent 74%),
@@ -513,6 +513,25 @@ footer {
 	}
 }
 
+/* ─────────── 8. 原生下拉列表：跟随玻璃主题 ─────────── */
+/* Chrome / Edge 把 <select> 展开的列表画成系统白底，
+   而 option 继承了主题的浅色字 → 白底白字看不见。这里显式指定配色。 */
+select {
+	color-scheme: dark;
+}
+
+select option,
+select optgroup {
+	background-color: #0e1017;
+	color: #e6eaf5;
+}
+
+/* 当前选中项（右上角输入框里那个"无分类"） */
+select option:checked {
+	background-color: #263252;
+	color: #ffffff;
+}
+
 /* ════════════════════════════════════════════════════════════════════════
    可选微调（不用就删）
    ────────────────────────────────────────────────────────────────────────
@@ -520,6 +539,6 @@ footer {
    · 想要更实：--cf-glass 调到 0.12（深色）/ 0.62（浅色）
    · 模糊太强、看不出人物轮廓：--cf-blur 调到 16px
    · 想让人物更清楚：body::before 里那层 linear-gradient 的三个 alpha 各减 0.12
-   · 嫌颗粒重：body::after 里 SVG 的 opacity='0.42' 改成 '0.22'
+   · 嫌颗粒重：body::after 里 SVG 的 opacity='0.24' 改成 '0.22'
    · 想要壁纸缓慢缩放而不平移：把 cf-drift 的 translate3d 去掉
    ════════════════════════════════════════════════════════════════════════ */
