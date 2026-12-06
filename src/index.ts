@@ -177,6 +177,8 @@ export default {
 			if (!bucket) return new Response('R2 bucket not configured', { status: 404 });
 			const key = decodeURIComponent(url.pathname.slice('/r2/'.length));
 			if (!key) return new Response('Not Found', { status: 404 });
+			// Never expose database dumps: /r2/ is public and backup names are guessable.
+			if (key.startsWith('backups/')) return new Response('Not Found', { status: 404 });
 			const object = await bucket.get(key);
 			if (!object) return new Response('Not Found', { status: 404 });
 			const headers = new Headers();
