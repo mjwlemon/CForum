@@ -164,7 +164,7 @@ export function BoardsPage() {
 							<DialogHeader>
 								<DialogTitle className="text-[17px]">给站长提建议</DialogTitle>
 								<DialogDescription className="text-[12.5px]">
-									想加版块、想改功能，或者遇到 bug，都可以写在这里，站长会收到邮件。
+									想加版块、想改功能，或者遇到 bug，都可以写在这里，会直接发到站长的站内信箱。
 								</DialogDescription>
 							</DialogHeader>
 							<div className="space-y-3">
@@ -203,7 +203,7 @@ export function BoardsPage() {
 									/>
 								) : null}
 								{suggestError ? <div className="text-xs text-destructive">{suggestError}</div> : null}
-								{suggestOk ? <div className="text-xs text-emerald-500">已提交，感谢你的建议！</div> : null}
+								{suggestOk ? <div className="text-xs text-emerald-500">已发送到站长信箱，感谢！</div> : null}
 							</div>
 							<DialogFooter className="mt-3 gap-2">
 								<Button
