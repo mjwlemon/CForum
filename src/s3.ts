@@ -23,7 +23,14 @@ function getClient(env: S3Env) {
 
 export async function uploadImage(env: S3Env, file: File, userId: string | number, postId: string | number = 'general', type: 'post' | 'avatar' = 'post'): Promise<string> {
     const pathPrefix = env.AWS_PATH_PREFIX || '';
-    const filename = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, '')}`;
+    const rawName = file.name || 'file';
+    const dotIndex = rawName.lastIndexOf('.');
+    const ext = dotIndex > 0 ? rawName.slice(dotIndex).replace(/[^a-zA-Z0-9.]/g, '').slice(0, 12).toLowerCase() : '';
+    const stem = ((dotIndex > 0 ? rawName.slice(0, dotIndex) : rawName)
+        .replace(/[^a-zA-Z0-9_-]+/g, '-')
+        .replace(/^[-_]+|[-_]+$/g, '')
+        .slice(0, 40)) || 'file';
+    const filename = `${Date.now()}-${stem}${ext}`;
     let key = '';
     
     if (type === 'avatar') {
@@ -33,10 +40,10 @@ export async function uploadImage(env: S3Env, file: File, userId: string | numbe
     }
 
     if (env.BUCKET) {
-        const buffer = await file.arrayBuffer();
-        await env.BUCKET.put(key, buffer, {
+        // Stream the Blob straight into R2: avoids holding a second copy of large uploads in memory.
+        await env.BUCKET.put(key, file, {
             httpMetadata: {
-                contentType: file.type,
+                contentType: file.type || 'application/octet-stream',
             },
         });
         return key;
