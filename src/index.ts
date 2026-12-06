@@ -658,9 +658,6 @@ export default {
 					return jsonResponse({ error: 'Username or Password Error' }, 401);
 				}
 
-				if (!user.verified) {
-					return jsonResponse({ error: 'Please verify your email first' }, 403);
-				}
 
 				const passwordHash = await hashPassword(password);
 				if (user.password !== passwordHash) {
