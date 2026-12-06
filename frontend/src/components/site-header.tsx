@@ -1,9 +1,9 @@
 import * as React from 'react';
 
 import { Button } from '@/components/ui/button';
-import { getUser, logout, type User } from '@/lib/auth';
+import { getToken, getUser, logout, type User } from '@/lib/auth';
 import { getTheme, toggleTheme, type Theme } from '@/lib/theme';
-import { LogIn, LogOut, Moon, Settings, Shield, Sun, UserPlus } from 'lucide-react';
+import { LogIn, LogOut, Mail, Moon, Settings, Shield, Sun, UserPlus } from 'lucide-react';
 
 export function SiteHeader({
 	currentUser,
@@ -14,6 +14,26 @@ export function SiteHeader({
 }) {
 	const user = currentUser ?? getUser();
 	const [theme, setTheme] = React.useState<Theme>(() => getTheme());
+	const [unread, setUnread] = React.useState(0);
+
+	React.useEffect(() => {
+		if (!user) {
+			setUnread(0);
+			return;
+		}
+		const token = getToken();
+		if (!token) return;
+		let alive = true;
+		fetch('/api/messages/unread', { headers: { Authorization: `Bearer ${token}` } })
+			.then((r) => (r.ok ? r.json() : null))
+			.then((d) => {
+				if (alive && d) setUnread(Number(d.count || 0));
+			})
+			.catch(() => {});
+		return () => {
+			alive = false;
+		};
+	}, [user]);
 
 	React.useEffect(() => {
 		function onThemeChange(e: Event) {
@@ -60,6 +80,18 @@ export function SiteHeader({
 
 					{user ? (
 						<>
+							<a
+								href="/messages"
+								className="relative grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted/60 hover:text-foreground"
+							>
+								<Mail className="h-4 w-4" />
+								{unread > 0 ? (
+									<span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-[16px] place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white">
+										{unread > 99 ? '99+' : unread}
+									</span>
+								) : null}
+								<span className="sr-only">消息</span>
+							</a>
 							<a
 								href="/settings"
 								className="flex items-center gap-2 rounded-full border bg-card px-1.5 py-1 transition hover:border-indigo-500/30 sm:pl-1.5 sm:pr-2.5"
