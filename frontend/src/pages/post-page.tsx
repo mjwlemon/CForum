@@ -12,6 +12,7 @@ import { apiFetch, formatDate, getSecurityHeaders, type Category, type Comment, 
 import { getToken, getUser } from '@/lib/auth';
 import { attachFancybox, highlightCodeBlocks, renderMarkdownToHtml } from '@/lib/markdown';
 import { validateText } from '@/lib/validators';
+import { compressImageForUpload } from '@/lib/image';
 
 function formatFileSize(bytes: number) {
 	if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -519,20 +520,21 @@ export function PostPage() {
 										</div>
                         {/* upload image or attachment when editing */}
                         <div className="space-y-2">
-                            <label className="block text-sm font-medium text-muted-foreground">上传图片或附件（图片 ≤2MB，文件 ≤50MB）</label>
+                            <label className="block text-sm font-medium text-muted-foreground">上传图片或附件（图片自动压缩到长边 2000px，文件 ≤50MB）</label>
                             <input
                                 type="file"
                                 className="block w-full text-sm"
                                 onChange={async (e) => {
                                     const input = e.target;
-                                    const file = input.files && input.files[0];
-                                    if (!file) return;
+                                    const rawFile = input.files && input.files[0];
+                                    if (!rawFile) return;
                                     input.value = '';
                                     setEditError('');
+                                    const file = await compressImageForUpload(rawFile);
                                     const isImage = (file.type || '').startsWith('image/');
                                     const limit = isImage ? 2 * 1024 * 1024 : 50 * 1024 * 1024;
                                     if (file.size > limit) {
-                                        setEditError(isImage ? '图片过大（最大 2MB）' : '文件过大（最大 50MB）');
+                                        setEditError(isImage ? '图片过大（最大 2MB，已尝试压缩）' : '文件过大（最大 50MB）');
                                         return;
                                     }
                                     setUploadLoading(true);
