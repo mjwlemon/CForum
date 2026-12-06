@@ -27,7 +27,7 @@ export function MessagesPage() {
 	const load = React.useCallback(async () => {
 		try {
 			setError('');
-			const list = await apiFetch<Message[]>('/messages');
+			const list = await apiFetch<Message[]>('/messages', { headers: getSecurityHeaders('GET', null) });
 			setItems(Array.isArray(list) ? list : []);
 		} catch (e: any) {
 			setError(String(e?.message || e));
@@ -85,7 +85,13 @@ export function MessagesPage() {
 				<div>
 					<h1 className="text-xl font-bold tracking-tight sm:text-2xl">消息</h1>
 					<p className="mt-1 text-[13px] text-muted-foreground">
-						{loading ? '加载中…' : items.length === 0 ? '还没有消息' : `共 ${items.length} 条${unread > 0 ? ` · ${unread} 条未读` : ''}`}
+						{loading
+							? '加载中…'
+							: error
+								? '加载失败'
+								: items.length === 0
+									? '还没有消息'
+									: `共 ${items.length} 条${unread > 0 ? ` · ${unread} 条未读` : ''}`}
 					</p>
 				</div>
 				{unread > 0 ? (
