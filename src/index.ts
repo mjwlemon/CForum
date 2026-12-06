@@ -1952,6 +1952,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				pathname === '/settings' ? '/settings.html' :
 				pathname === '/admin' ? '/admin.html' :
 				pathname === '/post' ? '/post.html' :
+				pathname === '/boards' ? '/boards.html' :
 				pathname;
 
 			const assetUrl = new URL(request.url);
