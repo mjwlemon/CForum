@@ -20,7 +20,7 @@ export function IndexPage() {
 	const user = React.useMemo(() => getUser(), [token]);
 	const [banner, setBanner] = React.useState<string>('');
 	const [categories, setCategories] = React.useState<Category[]>([]);
-	const [selectedCategory, setSelectedCategory] = React.useState<string>('');
+	const [selectedCategory, setSelectedCategory] = React.useState<string>(() => new URLSearchParams(window.location.search).get('category_id') || '');
 	const [searchInput, setSearchInput] = React.useState<string>('');
 	const [searchQuery, setSearchQuery] = React.useState<string>('');
 	const [posts, setPosts] = React.useState<Post[]>([]);
