@@ -537,9 +537,7 @@ export default {
 			try {
 				const body = await request.json() as any;
 				const ip = request.headers.get('CF-Connecting-IP') || '127.0.0.1';
-				if (!(await checkTurnstile(body, ip))) {
-					return jsonResponse({ error: 'Turnstile verification failed' }, 403);
-				}
+				// 提建议不再要求人机验证（仅注册/登录/找回密码保留）
 
 				const content = String(body?.content || '').trim();
 				const contact = String(body?.contact || '').trim().slice(0, 120);
@@ -2063,11 +2061,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				const userPayload = await authenticate(request);
 				const body = await request.json() as any;
 
-				// Turnstile Check
-				const ip = request.headers.get('CF-Connecting-IP') || '127.0.0.1';
-				if (!(await checkTurnstile(body, ip))) {
-					return jsonResponse({ error: 'Turnstile verification failed' }, 403);
-				}
+				// 发帖不再要求人机验证（仅注册/登录/找回密码保留）
 
 				const { title, content: rawContent, category_id } = body;
 				let content = rawContent;
