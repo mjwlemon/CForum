@@ -47,10 +47,7 @@ export function SiteHeader({
 					>
 						首页
 					</a>
-					<a href="/#feed" className="rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground transition hover:bg-muted/60 hover:text-foreground">
-						全部主题
-					</a>
-					<a href="/#boards" className="rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground transition hover:bg-muted/60 hover:text-foreground">
+					<a href="/boards" className="rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground transition hover:bg-muted/60 hover:text-foreground">
 						版块
 					</a>
 				</nav>
