@@ -50,7 +50,7 @@ export function RegisterPage() {
 				setTurnstileResetKey((v) => v + 1);
 				throw new Error(data?.error || '注册失败');
 			}
-			setSuccess('注册成功！请前往邮箱完成验证后再登录。');
+			setSuccess('注册成功，请直接登录。');
 			setEmail('');
 			setUsername('');
 			setPassword('');
@@ -73,7 +73,14 @@ export function RegisterPage() {
 					<CardContent>
 						<form className="space-y-4" onSubmit={handleSubmit}>
 							{error ? <div className="rounded-md border border-destructive/50 bg-destructive/5 p-3 text-sm text-destructive">{error}</div> : null}
-							{success ? <div className="rounded-md border bg-muted/40 p-3 text-sm">{success}</div> : null}
+							{success ? (
+								<div className="rounded-md border bg-muted/40 p-3 text-sm">
+									<span>{success}</span>
+									<Button asChild variant="link" className="ml-1 h-auto p-0 text-sm">
+										<a href="/login">去登录 →</a>
+									</Button>
+								</div>
+							) : null}
 
 							<div className="space-y-2">
 								<Label htmlFor="register-username">用户名 (最多 20 字符)</Label>
