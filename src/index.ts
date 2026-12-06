@@ -160,6 +160,21 @@ export default {
 			object.writeHttpMetadata(headers);
 			if (object.httpEtag) headers.set('etag', object.httpEtag);
 			headers.set('Cache-Control', 'public, max-age=3600');
+			// Uploaded files are public: never let html/svg/js execute script on our own origin.
+			const servedType = (headers.get('Content-Type') || '').toLowerCase();
+			// Fall back to the extension when metadata has no type; svg stays a download (it can carry script).
+			const inlineSafe = servedType.startsWith('image/') || (!servedType && /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(key));
+			headers.set('X-Content-Type-Options', 'nosniff');
+			if (!inlineSafe) {
+				headers.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+			}
+			const downloadName = url.searchParams.get('download');
+			if (downloadName) {
+				headers.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(downloadName)}`);
+			} else if (!inlineSafe) {
+				// Everything that is not an image is delivered as a download.
+				headers.set('Content-Disposition', 'attachment');
+			}
 			return new Response(method === 'HEAD' ? null : object.body, { headers });
 		}
 
@@ -445,20 +460,29 @@ export default {
 					return jsonResponse({ error: 'No file uploaded' }, 400);
 				}
 
-				if (!file.type.startsWith('image/')) {
-					return jsonResponse({ error: 'Only images are allowed' }, 400);
-				}
-
-// Check file size (2MB = 2 * 1024 * 1024 bytes)
-			const MAX_SIZE = 2 * 1024 * 1024;
-			if (file.size > MAX_SIZE) {
-				return jsonResponse({ error: 'File size too large (Max 2MB)' }, 400);
+				const isImage = (file.type || '').startsWith('image/');
+				// Images stay small (inline preview); every other file is accepted as an attachment.
+				const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
+				const MAX_FILE_SIZE = 50 * 1024 * 1024;
+				const maxAllowedSize = isImage ? MAX_IMAGE_SIZE : MAX_FILE_SIZE;
+				if (file.size > maxAllowedSize) {
+					return jsonResponse(
+						{ error: isImage ? 'Image too large (Max 2MB)' : 'File size too large (Max 50MB)' },
+						413
+					);
 				}
 
 				const imageKey = await uploadImage(env as unknown as S3Env, file, userId, postId.toString(), type as 'post' | 'avatar');
 			const publicBase = (env as any).BUCKET ? `${getBaseUrl()}/r2` : undefined;
 			const imageUrl = getPublicUrl(env as unknown as S3Env, imageKey, publicBase);
-				return jsonResponse({ success: true, url: imageUrl });
+				return jsonResponse({
+					success: true,
+					url: imageUrl,
+					name: file.name || '',
+					size: file.size,
+					mime: file.type || '',
+					is_image: isImage
+				});
 			} catch (e) {
 				console.error('Upload error:', e);
 				return handleError(e); // 401/403 will be caught here if auth fails
