@@ -205,7 +205,8 @@ export function PostPage() {
 
 	async function toggleLike() {
 		if (!post) return;
-		if (!user) {
+		// 用 token 判断能否操作，而不是 localStorage 里的 user 对象（user 可能缺失但 token 仍有效）
+		if (!getToken()) {
 			window.location.href = '/login';
 			return;
 		}
@@ -224,8 +225,14 @@ export function PostPage() {
 						}
 					: prev
 			);
-		} catch {
-			return;
+		} catch (e: any) {
+			const msg = String(e?.message || '点赞失败，请稍后重试');
+			if (msg.includes('登录已过期')) {
+				window.alert('登录已过期，请重新登录后再点赞');
+				window.location.href = '/login';
+				return;
+			}
+			window.alert(msg);
 		}
 	}
 
@@ -418,7 +425,7 @@ export function PostPage() {
 							</CardHeader>
 							<CardContent className="space-y-4">
 								<div className="flex flex-wrap items-center gap-2">
-									<Button variant={post.liked ? 'secondary' : 'outline'} size="sm" onClick={toggleLike} disabled={!user}>
+									<Button variant={post.liked ? 'secondary' : 'outline'} size="sm" onClick={toggleLike} disabled={!token}>
 										<Heart className="h-4 w-4 text-rose-600" fill={post.liked ? 'currentColor' : 'none'} />
 										<span className="tabular-nums">{post.like_count || 0}</span>
 										<span className="sr-only">{post.liked ? '取消点赞' : '点赞'}</span>
