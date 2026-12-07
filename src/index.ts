@@ -191,8 +191,10 @@ export default {
 			headers.set('Cache-Control', 'public, max-age=3600');
 			// Uploaded files are public: never let html/svg/js execute script on our own origin.
 			const servedType = (headers.get('Content-Type') || '').toLowerCase();
-			// Fall back to the extension when metadata has no type; svg stays a download (it can carry script).
-			const inlineSafe = servedType.startsWith('image/') || (!servedType && /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(key));
+			// SVG can carry <script>: never serve it inline even though it starts with "image/".
+			// Everything else unknown still falls back to the download path below.
+			const isSvg = servedType.includes('svg') || /\.svgz?$/i.test(key);
+			const inlineSafe = (!isSvg && servedType.startsWith('image/')) || (!servedType && /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i.test(key));
 			headers.set('X-Content-Type-Options', 'nosniff');
 			if (!inlineSafe) {
 				headers.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
@@ -1587,6 +1589,11 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		// TEST: Email Debug
 		if (url.pathname === '/api/test-email' && method === 'POST') {
 			try {
+				// Admin only: this endpoint spends our Resend quota and QQ SMTP reputation.
+				const tester = await authenticate(request);
+				if (!tester || tester.role !== 'admin') {
+					return jsonResponse({ error: 'Unauthorized' }, 403);
+				}
 				const body = await request.json() as any;
 				const { to } = body;
 				if (!to) return jsonResponse({ error: '缺少收件人地址' }, 400);
