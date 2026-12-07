@@ -1,5 +1,5 @@
 /**
- * For more details on how to configure Wrangler, refer to:
+ * For more details on how to configure Wrangler refer to:
  * https://developers.cloudflare.com/workers/wrangler/configuration/
  */
 {
@@ -41,9 +41,20 @@
 	 */
 	"workers_dev": true,
 	/**
+	 * 邮件配置（非机密项）
+	 * 放在这里是为了和 Dashboard 保持一致，避免部署时被配置覆盖。
+	 * 机密项（SMTP_PASS / RESEND_KEY / JWT_SECRET / TURNSTILE_*）仍然只在
+	 * Dashboard 的 Secrets 里维护，不要写进本文件。
+	 */
+	"vars": {
+		"SMTP_HOST": "smtp.qq.com",
+		"SMTP_PORT": "465",
+		"SMTP_USER": "mjw2371434707@qq.com",
+		"SMTP_FROM": "mjw2371434707@qq.com"
+	},
+	/**
 	 * Custom domain routes (only needed if binding custom domains)
-	 * https://developers.cloudflare.com/workers/configuration/routing/
-	 * 
+	 *
 	 * Example for custom domain binding:
 	 * "routes": [
 	 *   {
@@ -51,36 +62,12 @@
 	 *     "zone_name": "example.com"
 	 *   }
 	 * ]
-	 * Add your routes here after binding custom domains in Cloudflare Dashboard
 	 */
 	/**
 	 * Smart Placement
-	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
+	 * https://developers.cloudflare.com/workers/configuration/smart-placement/
 	 */
 	// "placement": {  "mode": "smart" }
-	/**
-	 * Bindings
-	 * Bindings allow your Worker to interact with resources on the Cloudflare Developer Platform, including
-	 * databases, object storage, AI inference, real-time communication and more.
-	 * https://developers.cloudflare.com/workers/runtime-apis/bindings/
-	 */
-	/**
-	 * Environment Variables
-	 * https://developers.cloudflare.com/workers/wrangler/configuration/#environment-variables
-	 * Note: Use secrets to store sensitive data.
-	 * https://developers.cloudflare.com/workers/configuration/secrets/
-	 * 
-	 * IMPORTANT: Set JWT_SECRET as a secret (NOT here):
-	 * wrangler secret put JWT_SECRET
-	 * Generate a random value with: head -c 32 /dev/urandom | base64
-	 */
-	// "vars": {  "MY_VARIABLE": "production_value" }
-	/**
-	 * Service Bindings (communicate between multiple Workers)
-	 * https://developers.cloudflare.com/workers/wrangler/configuration/#service-bindings
-	 */
-	// "services": [  {   "binding": "MY_SERVICE",   "service": "my-service"  } ]
-	
 	/**
 	 * Cloudflare Pages + Worker 混合配置
 	 * D1 数据库和 R2 存储已配置，Pages Functions 作为 API 网关
