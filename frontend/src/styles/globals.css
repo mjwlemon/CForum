@@ -295,74 +295,49 @@
 }
 
 /* ════════════════════════════════════════════════════════════════════════
-   CForum · Dark Queen 壁纸背景 + iOS 全景玻璃拟态
+   CForum · 纯色背景 + 浅色 / 深色双主题
 
-   落地三步：
-   1. 把 dark-queen.webp 放到  frontend/src/assets/dark-queen.webp
-   2. 把本文件全部内容追加到  frontend/src/styles/globals.css 最末尾
-   3. 重新构建部署，其它文件都不用动
+   落地两步：
+   1. 用本文件替换  frontend/src/styles/globals.css
+   2. 重新构建部署，其它文件都不用动
 
    说明：
-   · 背景图用相对路径 ../assets/ 引用，vite 会打包并加 hash，
-     不会被 build 的 emptyOutDir 清空（放进 public/ 才会被清掉）。
-   · 壁纸本身是深色，所以站点建议常驻深色主题；
-     浅色主题下会自动切成"白玻璃 + 深色字"，同样能用。
+   · 背景为纯色（浅色 #f1f3f7 / 深色 #0b0d14），不再引用任何图片资源，
+     assets 里不需要再放背景图。
+   · 无 backdrop-filter、无全屏循环动画，滚动不再掉帧。
+   · 主题沿用 html.dark 类，浅色 / 深色两套变量各自独立。
    · 全部纯 CSS，没有 JS，不碰任何组件。
    ════════════════════════════════════════════════════════════════════════ */
 
 /* ─────────── 1. 玻璃参数 ─────────── */
 :root {
-	--cf-bg: #04050a;
-	--cf-glass: rgba(255, 255, 255, 0.045);
-	--cf-glass-soft: rgba(255, 255, 255, 0.030);
-	--cf-line: rgba(255, 255, 255, 0.14);
-	--cf-hi: rgba(255, 255, 255, 0.22);
+	--cf-bg: #f1f3f7;
+	--cf-solid: #ffffff;
+	--cf-glass: rgba(15, 23, 42, 0.03);
+	--cf-glass-soft: rgba(15, 23, 42, 0.045);
+	--cf-line: rgba(15, 23, 42, 0.10);
+	--cf-hi: rgba(255, 255, 255, 0.90);
 	--cf-blur: 12px;
 	--cf-sat: 155%;
 	--cf-radius: 22px;
-	--cf-shadow: 0 20px 52px -24px rgba(0, 0, 0, 0.92), 0 2px 10px rgba(0, 0, 0, 0.42);
+	--cf-shadow: 0 18px 44px -26px rgba(15, 23, 42, 0.32), 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
 html.dark {
+	--cf-bg: #0b0d14;
+	--cf-solid: #151821;
 	--cf-glass: rgba(255, 255, 255, 0.065);
 	--cf-glass-soft: rgba(255, 255, 255, 0.04);
 	--cf-line: rgba(255, 255, 255, 0.12);
 	--cf-hi: rgba(255, 255, 255, 0.18);
-}
-
-/* 浅色主题也让位给壁纸：直接把配色切成暗色，玻璃才有透感 */
-html:not(.dark) {
-	--background: 222.2 84% 4.9%;
-	--foreground: 210 40% 98%;
-	--card: 222.2 84% 4.9%;
-	--card-foreground: 210 40% 98%;
-	--popover: 222.2 84% 4.9%;
-	--popover-foreground: 210 40% 98%;
-	--primary: 210 40% 98%;
-	--primary-foreground: 222.2 47.4% 11.2%;
-	--secondary: 217.2 32.6% 17.5%;
-	--secondary-foreground: 210 40% 98%;
-	--muted: 217.2 32.6% 17.5%;
-	--muted-foreground: 215 20.2% 65.1%;
-	--accent: 217.2 32.6% 17.5%;
-	--accent-foreground: 210 40% 98%;
-	--destructive: 0 62.8% 30.6%;
-	--destructive-foreground: 210 40% 98%;
-	--border: 217.2 32.6% 17.5%;
-	--input: 217.2 32.6% 17.5%;
-	--ring: 212.7 26.8% 83.9%;
-	color-scheme: dark;
-
-	--cf-glass: rgba(255, 255, 255, 0.045);
-	--cf-glass-soft: rgba(255, 255, 255, 0.030);
-	--cf-line: rgba(255, 255, 255, 0.14);
-	--cf-hi: rgba(255, 255, 255, 0.22);
 	--cf-shadow: 0 20px 52px -24px rgba(0, 0, 0, 0.92), 0 2px 10px rgba(0, 0, 0, 0.42);
+	color-scheme: dark;
 }
-/* ─────────── 2. 背景层：壁纸 ─────────── */
+
+/* ─────────── 2. 背景层：纯色 ─────────── */
 html {
 	background-color: var(--cf-bg);
-	color-scheme: dark;
+	color-scheme: light;
 }
 
 body {
@@ -375,52 +350,31 @@ body {
 body::before {
 	content: "";
 	position: fixed;
-	inset: -6%;
+	inset: 0;
 	z-index: -3;
 	pointer-events: none;
-	background-image:
-		linear-gradient(175deg, rgba(4, 6, 14, 0.02) 0%, rgba(3, 4, 10, 0.16) 55%, rgba(3, 4, 10, 0.34) 100%),
-		url("../assets/dark-queen.webp");
-	background-size: cover, cover;
-	background-position: center, center 30%;
-	background-repeat: no-repeat, no-repeat;
-	animation: cf-drift 64s ease-in-out infinite alternate;
-	/* 壁纸本身很暗，提亮后才透得出来 */
-	filter: brightness(1.52) saturate(1.06) contrast(1.08);
-	will-change: transform;
+	/* 纯色底：图片、漂移动画、全屏滤镜全部移除 */
+	background-color: var(--cf-bg);
+	background-image: radial-gradient(120% 80% at 50% -12%, rgba(96, 132, 214, 0.09), transparent 60%);
 }
 
 
-/* ─────────── 3. 氛围光 + 玻璃颗粒 ─────────── */
+/* ─────────── 3. 氛围层：纯色背景下不再需要 ─────────── */
 body::after {
-	content: "";
-	position: fixed;
-	inset: 0;
-	z-index: -2;
-	pointer-events: none;
-	background-image:
-		/* 冷调颗粒，玻璃质感的关键 */
-		url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.24'/%3E%3C/svg%3E"),
-		/* 人物身后的冷光 */
-		radial-gradient(44% 38% at 50% 32%, rgba(158, 196, 255, 0.14), transparent 72%),
-		radial-gradient(30% 26% at 8% 76%, rgba(96, 132, 214, 0.08), transparent 74%),
-		radial-gradient(32% 26% at 92% 18%, rgba(128, 164, 240, 0.07), transparent 74%);
-	background-repeat: repeat, no-repeat, no-repeat, no-repeat;
-	background-size: 160px 160px, auto, auto, auto;
-	opacity: 1;
-	animation: cf-aura 28s ease-in-out infinite alternate;
+	display: none;
 }
 
-/* ─────────── 4. 全景玻璃化 ─────────── */
+/* ─────────── 4. 卡片：纯色实底 ─────────── */
 header,
 [class*="bg-card"],
 [class*="bg-popover"],
 :not(body)[class*="bg-background"],
 [class*="via-card"],
 [class*="data-[state=open"] {
-	background-color: var(--cf-glass) !important;
-	-webkit-backdrop-filter: blur(var(--cf-blur)) saturate(var(--cf-sat));
-	backdrop-filter: blur(var(--cf-blur)) saturate(var(--cf-sat));
+	background-color: var(--cf-solid) !important;
+	/* 背景已是纯色，模糊纯色没有视觉效果，只会白烧 GPU */
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
 	border-color: var(--cf-line) !important;
 	box-shadow: inset 0 1px 0 var(--cf-hi), var(--cf-shadow) !important;
 }
@@ -431,7 +385,7 @@ header,
 	border-radius: var(--cf-radius) !important;
 }
 
-/* 首页 Hero 之类的渐变实色底换成透明，让壁纸透出来 */
+/* 首页 Hero 之类的渐变实色底换成透明，让纯色背景透出来 */
 [class*="via-card"],
 [class*="to-card"],
 [class*="from-card"] {
@@ -445,6 +399,11 @@ header {
 	border-left: 0 !important;
 	border-right: 0 !important;
 	border-bottom: 1px solid var(--cf-line) !important;
+	box-shadow: inset 0 1px 0 var(--cf-hi), 0 12px 32px -26px rgba(15, 23, 42, 0.20) !important;
+}
+
+/* 深色顶栏需要更重的落影才压得住 */
+html.dark header {
 	box-shadow: inset 0 1px 0 var(--cf-hi), 0 12px 32px -24px rgba(0, 0, 0, 0.9) !important;
 }
 
@@ -454,8 +413,6 @@ textarea,
 select {
 	background-color: var(--cf-glass-soft) !important;
 	border-color: var(--cf-line) !important;
-	-webkit-backdrop-filter: blur(14px);
-	backdrop-filter: blur(14px);
 }
 
 input:focus-visible,
@@ -470,32 +427,24 @@ select:focus-visible {
 
 /* ─────────── 5. 可读性 ─────────── */
 [class*="text-muted-foreground"] {
-	color: rgba(214, 222, 240, 0.76) !important;
+	color: rgba(71, 85, 105, 0.78) !important;
 }
 
-
-/* 深色主题下正文提亮一点，压住暗背景 */
+/* 深色主题下正文提亮一点 */
 html.dark body {
 	color: #e6eaf5;
 }
 
-/* 直接落在壁纸上的文字（页脚、空状态）加一点投影更清楚 */
-footer {
+html.dark [class*="text-muted-foreground"] {
+	color: rgba(214, 222, 240, 0.76) !important;
+}
+
+/* 页脚文字投影只在深色底上需要 */
+html.dark footer {
 	text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
 }
 
-/* ─────────── 6. 动效 ─────────── */
-@keyframes cf-drift {
-	0%   { transform: scale(1) translate3d(0, 0, 0); }
-	100% { transform: scale(1.05) translate3d(-1%, -0.8%, 0); }
-}
-
-@keyframes cf-aura {
-	0%   { opacity: 0.72; }
-	100% { opacity: 1; }
-}
-
-/* ─────────── 7. 小屏与无障碍 ─────────── */
+/* ─────────── 6. 小屏与无障碍 ─────────── */
 @media (max-width: 640px) {
 	:root {
 		--cf-blur: 10px;
@@ -513,47 +462,80 @@ footer {
 	}
 }
 
-/* ─────────── 8. 原生下拉列表：跟随玻璃主题 ─────────── */
-/* Chrome / Edge 把 <select> 展开的列表画成系统白底，
-   而 option 继承了主题的浅色字 → 白底白字看不见。这里显式指定配色。 */
+/* ─────────── 7. 原生下拉列表：跟随主题 ─────────── */
+/* Chrome / Edge 把 <select> 展开的列表画成系统色，
+   不显式指定会出现白底白字或黑底黑字。 */
 select {
+	color-scheme: light;
+}
+
+html.dark select {
 	color-scheme: dark;
 }
 
 select option,
 select optgroup {
+	background-color: #ffffff;
+	color: #0f172a;
+}
+
+html.dark select option,
+html.dark select optgroup {
 	background-color: #0e1017;
 	color: #e6eaf5;
 }
 
 /* 当前选中项（右上角输入框里那个"无分类"） */
 select option:checked {
+	background-color: #dbe4f5;
+	color: #0f172a;
+}
+
+html.dark select option:checked {
 	background-color: #263252;
 	color: #ffffff;
 }
 
-/* ─────────── 9. 浮层菜单不被下一张卡片盖住 ─────────── */
-/* 玻璃卡片带 backdrop-filter，会各自建立层叠上下文，
+/* ─────────── 8. 浮层菜单不被下一张卡片盖住 ─────────── */
+/* 卡片带阴影与圆角，会各自建立层叠上下文，
    菜单自身的 z-50 出不了所在卡片。这里把"内含浮层"的卡片整体提到上层。 */
 [class*="bg-card"]:has([class*="z-50"]) {
 	position: relative;
 	z-index: 30;
 }
 
-/* 下拉面板本身也被玻璃化了，底色太透会跟下层文字叠在一起，这里加深一些 */
+/* 下拉面板：纯色实底，避免跟下层文字叠在一起 */
 [class*="z-50"][class*="bg-background"] {
-	background-color: rgba(10, 12, 18, 0.92) !important;
-	-webkit-backdrop-filter: blur(18px) saturate(150%);
-	backdrop-filter: blur(18px) saturate(150%);
+	background-color: var(--cf-solid) !important;
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
 }
 
 /* ════════════════════════════════════════════════════════════════════════
    可选微调（不用就删）
    ────────────────────────────────────────────────────────────────────────
-   · 想要更透：--cf-glass 调到 0.05（深色）/ 0.42（浅色）
-   · 想要更实：--cf-glass 调到 0.12（深色）/ 0.62（浅色）
-   · 模糊太强、看不出人物轮廓：--cf-blur 调到 16px
-   · 想让人物更清楚：body::before 里那层 linear-gradient 的三个 alpha 各减 0.12
-   · 嫌颗粒重：body::after 里 SVG 的 opacity='0.24' 改成 '0.22'
-   · 想要壁纸缓慢缩放而不平移：把 cf-drift 的 translate3d 去掉
+   · 底色想更白：:root 里 --cf-bg 改 #f7f8fa；想更灰：改 #eaedf2
+   · 深色底想更黑：html.dark 里 --cf-bg 改 #06070b
+   · 卡片阴影想更轻：--cf-shadow 里两个 rgba 的 alpha 各减一半
+   · 圆角想更方：--cf-radius 22px → 14px
+   · 卡片边界想更清楚：--cf-line 的 alpha 从 .10 调到 .16
    ════════════════════════════════════════════════════════════════════════ */
+
+/* ---------- 全站音乐播放器：展开时正文让出左侧空间 ---------- */
+main {
+	transition: padding-left 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+		max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (min-width: 1024px) {
+	html.mp-open main {
+		padding-left: 340px;
+		max-width: calc(64rem + 340px);
+	}
+}
+
+@media (max-width: 1023px) {
+	html.mp-open main {
+		padding-bottom: 210px;
+	}
+}
