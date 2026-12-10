@@ -271,7 +271,7 @@ function BoardCard({ id, name, tone, stat }: { id: string; name: string; tone: s
 
 	return (
 		<a
-			href={`/?category_id=${encodeURIComponent(id)}`}
+			href={`/board?id=${encodeURIComponent(id)}`}
 			className="group relative overflow-hidden rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:border-indigo-500/30 hover:shadow-md hover:shadow-indigo-500/5"
 		>
 			<div className="flex items-start gap-3">
