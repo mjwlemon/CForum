@@ -2138,6 +2138,14 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				redirectUrl.search = `?id=${postAltMatch[1]}`;
 				return Response.redirect(redirectUrl.toString(), 302);
 			}
+			// /board/3 → /board?id=3（板块详情，独立页面）
+			const boardMatch = pathname.match(/^\/board\/([^/]+)$/);
+			if (boardMatch) {
+				const redirectUrl = new URL(request.url);
+				redirectUrl.pathname = '/board';
+				redirectUrl.search = `?id=${encodeURIComponent(boardMatch[1])}`;
+				return Response.redirect(redirectUrl.toString(), 302);
+			}
 
 			if (!(env as any).ASSETS?.fetch) return new Response('Not Found', { status: 404 });
 			const mapped =
@@ -2149,6 +2157,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				pathname === '/admin' ? '/admin.html' :
 				pathname === '/post' ? '/post.html' :
 				pathname === '/boards' ? '/boards.html' :
+				pathname === '/board' ? '/board.html' :
 				pathname === '/messages' ? '/messages.html' :
 				pathname;
 
