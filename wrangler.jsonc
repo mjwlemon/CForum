@@ -47,7 +47,7 @@
 	 * Dashboard 的 Secrets 里维护，不要写进本文件。
 	 */
 	"vars": {
-		"BASE_URL": "shturl.cc/jJdFPU30WsYPvg3",
+		"BASE_URL": "https://wtwoplt.dpdns.org",
 		"SMTP_HOST": "smtp.qq.com",
 		"SMTP_PORT": "465"
 	},
