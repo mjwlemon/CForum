@@ -48,9 +48,7 @@
 	 */
 	"vars": {
 		"SMTP_HOST": "smtp.qq.com",
-		"SMTP_PORT": "465",
-		"SMTP_USER": "mjw2371434707@qq.com",
-		"SMTP_FROM": "mjw2371434707@qq.com"
+		"SMTP_PORT": "465"
 	},
 	/**
 	 * Custom domain routes (only needed if binding custom domains)
