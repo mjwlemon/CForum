@@ -1672,22 +1672,56 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 					'INSERT INTO users (email, username, password, role, verified, verification_token) VALUES (?, ?, ?, "user",1, NULL)'
 				).bind(email, username, passwordHash).run();
 
+				const userId = meta?.last_row_id;
+				let avatarUrl: string | null = null;
+
 				if (success) {
 					// Generate Default Avatar (Identicon)
 					// Use ID if available, otherwise fallback to Username
-					const userId = meta?.last_row_id;
 					if (userId) {
 						const identicon = await generateIdenticon(String(userId));
 						await env.cforum_db.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').bind(identicon, userId).run();
+						avatarUrl = identicon;
 					} else {
 						// Fallback if ID retrieval fails (rare in D1)
 						const identicon = await generateIdenticon(username);
 						// We don't have ID easily without query, but we can update by username or just skip
 						await env.cforum_db.prepare('UPDATE users SET avatar_url = ? WHERE username = ?').bind(identicon, username).run();
+						avatarUrl = identicon;
 					}
 				}
 
-				return jsonResponse({ success, message: '注册成功，请直接登录。' }, 201);
+				// 注册成功直接签发会话，前端不必再跑一次登录
+				let autoLogin: any = null;
+				if (success && userId) {
+					try {
+						const session = await security.generateToken({
+							id: userId,
+							role: 'user',
+							email
+						});
+						await env.cforum_db.prepare('INSERT INTO sessions (jti, user_id, expires_at) VALUES (?, ?, ?)')
+							.bind(session.jti, userId, session.expiresAt).run();
+						await security.logAudit(userId, 'REGISTER', 'user', String(userId), { email }, request);
+						autoLogin = {
+							token: session.token,
+							user: {
+								id: userId,
+								email,
+								username,
+								avatar_url: avatarUrl,
+								role: 'user',
+								totp_enabled: false,
+								email_notifications: false
+							}
+						};
+					} catch (e) {
+						// 签发失败不影响注册本身，前端会退回手动登录
+						console.error('[Register auto-login error]', e);
+					}
+				}
+
+				return jsonResponse({ success, ...(autoLogin || {}), message: '注册成功，已自动登录。' }, 201);
 			} catch (e: any) {
 				if (e.message && e.message.includes('UNIQUE constraint failed')) {
 					return jsonResponse({ error: 'Email already exists' }, 409);
@@ -1719,11 +1753,13 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			}
 		}
 
-		// GET /users
+		// GET /api/users — 公开用户列表，仅返回非敏感字段，且要求登录
+		// 绝不返回 email：未登录即可枚举全站邮箱属于未授权信息泄露
 		if (url.pathname === '/api/users' && method === 'GET') {
 			try {
+				await authenticate(request);
 				const { results } = await env.cforum_db.prepare(
-					'SELECT id, email, username, created_at FROM users'
+					'SELECT id, username, avatar_url, role, created_at FROM users'
 				).all();
 				return jsonResponse(results);
 			} catch (e) {
