@@ -1,14 +1,502 @@
 <!doctype html>
-<html lang="zh-CN">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<meta name="referrer" content="no-referrer" />
-		<title>注册 - CForum</title>
-	</head>
-	<body>
-		<div id="root"></div>
-		<script type="module" src="../src/entries/register.tsx"></script>
-	</body>
-</html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F2F7">
+<title>注册 - CForum</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",Arial,sans-serif;
+    background:#E9E9EE;color:#0A0A0B;-webkit-font-smoothing:antialiased;
+    min-height:100vh;min-height:100dvh;display:flex;justify-content:center;
+  }
+  :root{
+    --accent:#0A84FF;
+    --accent-soft:rgba(10,132,255,.12);
+    --accent-deep:#0a6ac4;
+    --bg:#F2F2F7;
+    --card:#FFFFFF;
+    --card-shadow:0 1px 2px rgba(0,0,0,.045), 0 10px 26px -18px rgba(0,0,0,.18);
+    --sep:rgba(60,60,67,.12);
+    --fill:rgba(118,118,128,.115);
+    --text:#0A0A0B;
+    --text-2:#8A8A8E;
+    --text-3:#B4B4B8;
+    --sheet:#FFFFFF;
+    --scrim:rgba(0,0,0,.34);
+  }
+  html[data-theme="dark"]{
+    --bg:#000000;
+    --card:#1C1C1E;
+    --card-shadow:inset 0 0 0 .5px rgba(255,255,255,.07), 0 12px 30px -20px #000;
+    --sep:rgba(84,84,88,.6);
+    --fill:rgba(120,120,128,.22);
+    --text:#FFFFFF;
+    --text-2:#98989D;
+    --text-3:#636367;
+    --sheet:#1B1B1D;
+    --scrim:rgba(0,0,0,.55);
+  }
 
+  .page{
+    width:100%;max-width:480px;min-height:100dvh;background:var(--bg);color:var(--text);
+    display:flex;flex-direction:column;transition:background .3s ease,color .3s ease;
+  }
+
+  .top{display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;flex:0 0 auto;}
+  .brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit;}
+  .logo{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--accent);color:#fff;font-size:11px;font-weight:800;}
+  .name{font-size:15px;font-weight:700;letter-spacing:-.3px;}
+  .top-actions{margin-left:auto;display:flex;align-items:center;gap:2px;}
+  .ibtn{width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--text-2);display:grid;place-items:center;cursor:pointer;transition:background .16s;}
+  .ibtn:active{background:var(--fill);}
+  .back{font-size:14px;font-weight:600;color:var(--accent);text-decoration:none;padding:7px 10px;border-radius:14px;}
+  .back:active{background:var(--fill);}
+
+  .wrap{flex:1;padding:6px 16px 44px;}
+  .title{font-size:34px;font-weight:700;letter-spacing:-1px;line-height:1.14;margin:8px 0 0;padding:0 4px;}
+  .subtitle{font-size:13.5px;color:var(--text-2);margin:8px 0 22px;padding:0 4px;line-height:1.5;}
+
+  .group{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:var(--card-shadow);}
+  .row{display:flex;align-items:center;gap:12px;padding:11px 16px;position:relative;min-height:56px;}
+  .row + .row::before{content:'';position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep);}
+  .row label{flex:0 0 92px;font-size:14px;color:var(--text-2);letter-spacing:-.1px;}
+  .row input{
+    flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:inherit;
+    font-size:16px;color:var(--text);letter-spacing:-.1px;padding:8px 0;
+  }
+  .row input::placeholder{color:var(--text-3);font-size:15px;}
+  .row:focus-within{background:var(--accent-soft);}
+  .pw{flex:1;display:flex;align-items:center;gap:6px;min-width:0;}
+  .eye{flex:0 0 auto;width:30px;height:30px;border:0;background:transparent;color:var(--text-3);display:grid;place-items:center;cursor:pointer;border-radius:50%;}
+  .eye:active{background:var(--fill);}
+
+  .hint{margin:9px 6px 0;font-size:12px;color:var(--text-3);line-height:1.5;}
+
+  .ts{margin:16px 2px 0;}
+  .ts:empty{display:none;}
+
+  .alert{display:none;margin:14px 2px 0;padding:12px 14px;border-radius:14px;background:rgba(255,59,48,.1);color:#C0392B;font-size:13.5px;line-height:1.55;}
+  .alert.show{display:block;}
+  .alert.ok{background:var(--accent-soft);color:var(--accent-deep);}
+  html[data-theme="dark"] .alert{background:rgba(255,69,58,.14);color:#FF8A80;}
+  html[data-theme="dark"] .alert.ok{background:rgba(10,132,255,.16);color:#7FB9FF;}
+
+  .primary{
+    width:100%;margin-top:20px;border:0;border-radius:16px;background:var(--accent);color:#fff;
+    font-family:inherit;font-size:16px;font-weight:650;padding:15px;cursor:pointer;
+    box-shadow:0 12px 26px -12px var(--accent-deep);transition:transform .18s,opacity .18s;
+  }
+  .primary:active{transform:scale(.985);}
+  .primary[disabled]{opacity:.5;cursor:default;transform:none;}
+
+  .links{display:flex;justify-content:center;align-items:center;margin-top:18px;padding:0 6px;font-size:14px;gap:6px;}
+  .links span{color:var(--text-2);}
+  .links a{color:var(--accent);text-decoration:none;font-weight:600;}
+
+  .foot{margin:26px 6px 0;font-size:12px;color:var(--text-3);line-height:1.6;text-align:center;}
+
+  .sheet-wrap{position:fixed;inset:0;z-index:40;pointer-events:none;}
+  .sheet-wrap.open{pointer-events:auto;}
+  .sheet-scrim{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity .3s ease;}
+  .sheet-wrap.open .sheet-scrim{opacity:1;}
+  .sheet{
+    position:absolute;left:0;right:0;bottom:0;background:var(--sheet);border-radius:30px 30px 0 0;
+    padding:8px 0 calc(22px + env(safe-area-inset-bottom,0));transform:translateY(102%);
+    transition:transform .42s cubic-bezier(.32,.72,0,1);box-shadow:0 -12px 40px -18px rgba(0,0,0,.4);
+    max-height:82%;overflow-y:auto;
+  }
+  .sheet-wrap.open .sheet{transform:translateY(0);}
+  .grip{width:38px;height:5px;border-radius:3px;background:var(--sep);margin:2px auto 12px;}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:0 20px 14px;}
+  .sheet-head h3{margin:0;font-size:19px;font-weight:700;letter-spacing:-.35px;}
+  .sheet-done{border:0;background:var(--fill);color:var(--accent);font-family:inherit;font-size:14px;font-weight:650;padding:7px 15px;border-radius:16px;cursor:pointer;}
+  .sheet-sec{padding:0 20px 20px;}
+  .sheet-label{font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:11px;letter-spacing:.2px;}
+  .swatches{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .swatch{width:33px;height:33px;border-radius:50%;cursor:pointer;position:relative;border:0;padding:0;transition:transform .2s;}
+  .swatch:active{transform:scale(.9);}
+  .swatch::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:2.5px solid transparent;transition:border-color .2s;}
+  .swatch.sel::after{border-color:var(--sw);}
+  .swatch .tick{position:absolute;inset:0;display:grid;place-items:center;color:#fff;opacity:0;transform:scale(.6);transition:opacity .2s,transform .2s;}
+  .swatch.sel .tick{opacity:1;transform:scale(1);}
+  .tick svg{width:16px;height:16px;stroke-width:3;}
+  .custom-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--fill);border-radius:14px;padding:12px 14px;cursor:pointer;}
+  .custom-row input[type=color]{width:32px;height:32px;border:0;background:none;padding:0;border-radius:50%;cursor:pointer;-webkit-appearance:none;appearance:none;}
+  .custom-row input[type=color]::-webkit-color-swatch-wrapper{padding:0;}
+  .custom-row input[type=color]::-webkit-color-swatch{border:0;border-radius:50%;}
+  .custom-row span{font-size:14px;color:var(--text-2);}
+  .seg{height:34px;background:var(--fill);border-radius:10px;display:flex;padding:2px;gap:2px;}
+  .seg button{flex:1;border:0;background:transparent;border-radius:8px;font-family:inherit;font-size:13px;font-weight:600;color:var(--text-2);cursor:pointer;transition:background .22s,color .22s,box-shadow .22s;}
+  .seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.055);}
+  html[data-theme="dark"] .seg button.on{background:#48484A;box-shadow:0 1px 3px rgba(0,0,0,.55);}
+  .preview{margin:0 20px 4px;padding:16px;border-radius:18px;background:var(--card);box-shadow:var(--card-shadow);display:flex;align-items:center;gap:12px;}
+  .pv-btn{padding:9px 18px;border-radius:14px;background:var(--accent);color:#fff;font-size:14px;font-weight:650;box-shadow:0 8px 18px -8px var(--accent-deep);}
+  .pv-pill{padding:6px 12px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:12.5px;font-weight:650;}
+
+  @media (min-width:900px){
+    body{padding:30px 0;background:#E4E5EA;align-items:flex-start;}
+    html[data-theme="dark"] body{background:#0B0B0D;}
+    .page{
+      max-width:520px;min-height:0;border-radius:26px;overflow:hidden;
+      box-shadow:0 30px 80px -44px rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.06);
+    }
+    html[data-theme="dark"] .page{box-shadow:0 30px 80px -44px #000,0 0 0 1px rgba(255,255,255,.08);}
+    .title{font-size:38px;letter-spacing:-1.3px;}
+    .wrap{padding:10px 26px 40px;}
+    .top{padding:0 20px;height:58px;}
+    .sheet{left:50%;right:auto;transform:translate(-50%,102%);width:520px;border-radius:26px 26px 0 0;}
+    .sheet-wrap.open .sheet{transform:translate(-50%,0);}
+  }
+  @media (max-width:480px){ body{background:var(--bg);} }
+  @media (prefers-reduced-motion:reduce){
+    *{transition-duration:.01ms !important;animation-duration:.01ms !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="logo">CF</span>
+      <span class="name">CForum</span>
+    </a>
+    <div class="top-actions">
+      <button class="ibtn" id="themeBtn" aria-label="配色">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.6"/><circle cx="8.8" cy="9.6" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.2" cy="9.6" r="1.15" fill="currentColor" stroke="none"/><circle cx="8.8" cy="14.6" r="1.15" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <a class="back" href="/">返回</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1 class="title">注册</h1>
+    <p class="subtitle">创建账号，开始发帖和交流</p>
+
+    <form id="form" novalidate>
+      <div class="group">
+        <div class="row">
+          <label for="username">用户名</label>
+          <input id="username" name="username" type="text" maxlength="20" autocomplete="nickname" placeholder="最多 20 个字符">
+        </div>
+        <div class="row">
+          <label for="email">邮箱</label>
+          <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
+        </div>
+        <div class="row">
+          <label for="password">密码</label>
+          <div class="pw">
+            <input id="password" name="password" type="password" autocomplete="new-password" placeholder="8-16 位">
+            <button class="eye" type="button" id="eye" aria-label="显示密码">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 12s3.6-6.2 9.5-6.2S21.5 12 21.5 12s-3.6 6.2-9.5 6.2S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.9"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <p class="hint">密码长度 8-16 位，注册成功后会自动登录。</p>
+
+      <div class="ts" id="ts"></div>
+      <div class="alert" id="alert"></div>
+
+      <button class="primary" type="submit" id="submit">创建账号</button>
+    </form>
+
+    <div class="links">
+      <span>已有账号？</span><a href="/login">直接登录</a>
+    </div>
+    <p class="foot">请勿使用违规用户名，注册即表示同意本站规范</p>
+  </main>
+</div>
+
+<div class="sheet-wrap" id="sheetWrap">
+  <div class="sheet-scrim" id="scrim"></div>
+  <div class="sheet">
+    <div class="grip"></div>
+    <div class="sheet-head">
+      <h3>外观与配色</h3>
+      <button class="sheet-done" id="done">完成</button>
+    </div>
+    <div class="sheet-sec">
+      <div class="sheet-label">强调色</div>
+      <div class="swatches" id="swatches"></div>
+    </div>
+    <div class="sheet-sec">
+      <div class="sheet-label">自定义</div>
+      <label class="custom-row">
+        <span>从色环取任意颜色</span>
+        <input type="color" id="cpicker">
+      </label>
+    </div>
+    <div class="sheet-sec">
+      <div class="sheet-label">模式</div>
+      <div class="seg" id="themeSeg">
+        <button data-val="light">浅色</button>
+        <button data-val="dark">深色</button>
+        <button data-val="auto">跟随系统</button>
+      </div>
+    </div>
+    <div class="sheet-sec">
+      <div class="sheet-label">预览</div>
+      <div class="preview">
+        <span class="pv-btn">创建账号</span>
+        <span class="pv-pill">重点</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var API = location.origin;
+  if(!/^https?:$/.test(location.protocol) || /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname)){
+    API = "https://wtwoplt.dpdns.org";
+  }
+
+  var PRESETS = ["#0A84FF","#FF375F","#FF9F0A","#34C759","#30B0C7","#BF5AF2","#FF6482","#8E8E93"];
+  var LS = "cforum-m";
+  var S = { accent: "#0A84FF", theme: "light" };
+
+  function hex2rgb(hex){
+    var s = String(hex||'#0A84FF').replace('#','');
+    if(s.length === 3) s = s[0]+s[0]+s[1]+s[1]+s[2]+s[2];
+    var n = parseInt(s,16);
+    return [(n>>16)&255,(n>>8)&255,n&255];
+  }
+  function hexA(hex,a){ var c = hex2rgb(hex); return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')'; }
+  function shade(hex,pct){
+    var c = hex2rgb(hex).map(function(v){ var x = Math.round(v + (pct/100)*255); return Math.max(0,Math.min(255,x)); });
+    return '#' + c.map(function(v){ return ('0'+v.toString(16)).slice(-2); }).join('');
+  }
+  function applyTheme(){
+    var dark = S.theme === 'dark' || (S.theme === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var r = document.documentElement.style;
+    r.setProperty('--accent', S.accent);
+    r.setProperty('--accent-soft', hexA(S.accent,.12));
+    r.setProperty('--accent-deep', shade(S.accent,-24));
+    var mt = document.querySelector('meta[name="theme-color"]');
+    if(mt) mt.setAttribute('content', dark ? '#000000' : '#F2F2F7');
+    var seg = document.getElementById('themeSeg');
+    if(seg){
+      var bs = seg.querySelectorAll('button');
+      for(var i=0;i<bs.length;i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-val') === S.theme);
+    }
+    var all = document.querySelectorAll('.swatch');
+    for(var j=0;j<all.length;j++) all[j].classList.toggle('sel', all[j].getAttribute('data-color').toUpperCase() === String(S.accent).toUpperCase());
+  }
+  function savePrefs(){
+    try{ localStorage.setItem(LS, JSON.stringify({accent:S.accent, theme:S.theme})); }catch(e){}
+  }
+
+  (function initTheme(){
+    var sw = document.getElementById('swatches');
+    var tick = '<span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4.2 4.2L19 7"/></svg></span>';
+    for(var i=0;i<PRESETS.length;i++){
+      var c = PRESETS[i];
+      var b = document.createElement('button');
+      b.className = 'swatch';
+      b.type = 'button';
+      b.setAttribute('data-color', c);
+      b.style.background = c;
+      b.style.setProperty('--sw', c);
+      b.innerHTML = tick;
+      b.addEventListener('click', (function(color){
+        return function(){ S.accent = color; applyTheme(); savePrefs(); };
+      })(c));
+      sw.appendChild(b);
+    }
+    var picker = document.getElementById('cpicker');
+    picker.addEventListener('input', function(){ S.accent = picker.value; applyTheme(); });
+    picker.addEventListener('change', function(){ S.accent = picker.value; applyTheme(); savePrefs(); });
+
+    document.getElementById('themeSeg').addEventListener('click', function(e){
+      var b = e.target.closest('button');
+      if(!b) return;
+      S.theme = b.getAttribute('data-val');
+      applyTheme(); savePrefs();
+    });
+
+    var wrap = document.getElementById('sheetWrap');
+    document.getElementById('themeBtn').addEventListener('click', function(){ wrap.classList.add('open'); });
+    function close(){ wrap.classList.remove('open'); }
+    document.getElementById('done').addEventListener('click', function(){ close(); try{ renderTurnstile(); }catch(e){} });
+    document.getElementById('scrim').addEventListener('click', close);
+
+    try{
+      var saved = JSON.parse(localStorage.getItem(LS) || '{}');
+      if(saved.accent) S.accent = saved.accent;
+      if(saved.theme) S.theme = saved.theme;
+    }catch(e){}
+    picker.value = /^#[0-9a-fA-F]{6}$/.test(S.accent) ? S.accent : '#0A84FF';
+
+    if(window.matchMedia){
+      try{
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(){
+          if(S.theme === 'auto') applyTheme();
+        });
+      }catch(e){}
+    }
+    applyTheme();
+  })();
+
+  (function(){
+    var eye = document.getElementById('eye');
+    var pw = document.getElementById('password');
+    eye.addEventListener('click', function(){
+      var show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      eye.style.color = show ? 'var(--accent)' : 'var(--text-3)';
+    });
+  })();
+
+  function uuid(){
+    try{ if(crypto && crypto.randomUUID) return crypto.randomUUID(); }catch(e){}
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c){
+      var r = Math.random()*16|0, v = c === 'x' ? r : (r&0x3|0x8);
+      return v.toString(16);
+    });
+  }
+  function secHeaders(){
+    return {
+      'Content-Type': 'application/json',
+      'X-Timestamp': String(Math.floor(Date.now()/1000)),
+      'X-Nonce': uuid()
+    };
+  }
+  var al = document.getElementById('alert');
+  function showAlert(msg, ok){
+    al.textContent = msg;
+    al.className = 'alert show' + (ok ? ' ok' : '');
+  }
+  function hideAlert(){ al.className = 'alert'; }
+
+  var ERR = {
+    'Email already exists': '这个邮箱已经注册过了，直接登录即可',
+    'Username already taken': '用户名已被占用，换一个试试',
+    'Password must be 8-16 characters': '密码需要 8-16 位',
+    'Email too long (Max 50 chars)': '邮箱过长（最多 50 个字符）',
+    'Username too long (Max 20 chars)': '用户名最多 20 个字符',
+    'Username cannot be empty': '用户名不能为空',
+    'Username contains invalid invisible characters': '用户名包含不可见字符',
+    'Username contains invalid control characters': '用户名包含非法字符',
+    'Username contains restricted keywords': '用户名包含禁用词',
+    'Missing email, username or password': '请填写用户名、邮箱和密码',
+    'Turnstile verification failed': '人机验证未通过，请刷新后重试'
+  };
+  function humanError(raw){
+    if(!raw) return '操作失败，请稍后再试';
+    if(ERR[raw]) return ERR[raw];
+    if(/turnstile/i.test(raw)) return '人机验证未通过，请刷新后重试';
+    return raw;
+  }
+
+  var tsToken = '';
+  var tsSiteKey = '';
+  var tsEnabled = false;
+  function loadTurnstile(){
+    return new Promise(function(resolve, reject){
+      if(window.turnstile) return resolve();
+      var s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true; s.defer = true;
+      s.onload = function(){ resolve(); };
+      s.onerror = function(){ reject(new Error('turnstile load failed')); };
+      document.head.appendChild(s);
+    });
+  }
+  function renderTurnstile(){
+    if(!tsEnabled || !tsSiteKey) return;
+    loadTurnstile().then(function(){
+      var box = document.getElementById('ts');
+      box.innerHTML = '';
+      try{
+        window.turnstile.render(box, {
+          sitekey: tsSiteKey,
+          theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
+          callback: function(t){ tsToken = t; }
+        });
+      }catch(e){}
+    }).catch(function(){});
+  }
+  function resetTurnstile(){
+    tsToken = '';
+    try{ if(window.turnstile) window.turnstile.reset(); }catch(e){}
+  }
+
+  fetch(API + '/api/config').then(function(r){ return r.json(); }).then(function(cfg){
+    tsEnabled = !!(cfg && cfg.turnstile_enabled);
+    tsSiteKey = (cfg && cfg.turnstile_site_key) || '';
+    if(tsEnabled && tsSiteKey) renderTurnstile();
+  }).catch(function(){});
+
+  var form = document.getElementById('form');
+  var btn = document.getElementById('submit');
+  var busy = false;
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    if(busy) return;
+    hideAlert();
+
+    var username = document.getElementById('username').value.trim();
+    var email = document.getElementById('email').value.trim();
+    var password = document.getElementById('password').value;
+
+    if(!username){ showAlert('请输入用户名'); document.getElementById('username').focus(); return; }
+    if(username.length > 20){ showAlert('用户名最多 20 个字符'); return; }
+    if(!email){ showAlert('请输入邮箱'); document.getElementById('email').focus(); return; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ showAlert('邮箱格式不正确'); return; }
+    if(password.length < 8 || password.length > 16){ showAlert('密码需要 8-16 位'); document.getElementById('password').focus(); return; }
+    if(tsEnabled && tsSiteKey && !tsToken){ showAlert('请先完成人机验证'); return; }
+
+    busy = true;
+    btn.disabled = true;
+    btn.textContent = '创建中…';
+
+    fetch(API + '/api/register', {
+      method: 'POST',
+      headers: secHeaders(),
+      body: JSON.stringify({
+        username: username,
+        email: email,
+        password: password,
+        'cf-turnstile-response': tsToken
+      })
+    }).then(function(res){
+      return res.json().catch(function(){ return {}; }).then(function(data){
+        return { res: res, data: data };
+      });
+    }).then(function(r){
+      var res = r.res, data = r.data;
+      if(!res.ok){
+        resetTurnstile();
+        showAlert(humanError(data && data.error));
+        return;
+      }
+      if(data && data.token){
+        try{
+          localStorage.setItem('token', data.token);
+          localStorage.setItem('user', JSON.stringify(data.user || null));
+        }catch(err){}
+        showAlert('注册成功，正在进入…', true);
+        btn.textContent = '注册成功，正在进入…';
+        location.href = '/';
+        return;
+      }
+      showAlert('注册成功，请登录', true);
+      btn.textContent = '注册成功，去登录…';
+      location.href = '/login';
+    }).catch(function(){
+      showAlert('网络异常，请检查连接后重试');
+      resetTurnstile();
+    }).then(function(){
+      busy = false;
+      if(btn.textContent === '创建中…'){ btn.disabled = false; btn.textContent = '创建账号'; }
+    });
+  });
+</script>
+</body>
+</html>
