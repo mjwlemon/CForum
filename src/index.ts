@@ -2184,6 +2184,20 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			}
 
 			if (!(env as any).ASSETS?.fetch) return new Response('Not Found', { status: 404 });
+
+			// 新版界面：浏览类页面统一交给 /m.html（前端 hash 路由处理）
+			// 登录、注册、找回、设置、管理后台仍使用原页面（表单密集，保留原有逻辑）
+			if (
+				pathname === '/' || pathname === '/m' ||
+				pathname === '/post' || pathname === '/board' ||
+				pathname === '/boards' || pathname === '/messages'
+			) {
+				const mUrl = new URL(request.url);
+				mUrl.pathname = '/m.html';
+				const mRes = await (env as any).ASSETS.fetch(new Request(mUrl, request));
+				if (mRes.status !== 404) return mRes;
+			}
+
 			const mapped =
 				pathname === '/login' ? '/login.html' :
 				pathname === '/register' ? '/register.html' :
