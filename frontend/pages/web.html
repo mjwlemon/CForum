@@ -372,6 +372,13 @@
   .pick button:hover{border-color:var(--line);color:var(--text);}
   .pick button.on{background:var(--accent-soft);color:var(--accent);border-color:transparent;}
   .modal-foot{display:flex;justify-content:flex-end;gap:9px;}
+  .ad-list{display:flex;flex-direction:column;gap:8px;}
+  .ad-item{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;width:100%;text-align:left;background:var(--fill);color:var(--text);font-family:inherit;font-size:14px;font-weight:600;padding:13px 15px;border-radius:14px;cursor:pointer;transition:background .18s;}
+  .ad-item:hover{background:var(--card);}
+  .ad-item.danger{color:#FF3B30;}
+  .ad-cur{font-size:11.5px;font-weight:600;color:var(--text-3);}
+  .ad-warn{font-size:12.5px;line-height:1.7;color:var(--text-2);margin:2px 0 14px;}
+  .ad-danger{background:#FF3B30 !important;}
   .btn-ghost{
     border:1px solid var(--line-soft);background:transparent;cursor:pointer;font-family:inherit;
     font-size:13px;font-weight:600;color:var(--text-2);padding:9px 16px;border-radius:10px;
@@ -576,6 +583,12 @@
       <button class="btn-primary" style="padding:0 20px" data-act="publish"><span>发布</span></button>
     </div>
   </div>
+</div>
+
+<!-- ===================== 管理帖子弹层 ===================== -->
+<div class="modal-wrap" id="adModal">
+  <div class="scrim" data-act="apClose"></div>
+  <div class="modal" id="adBox" style="width:min(460px,92vw)"></div>
 </div>
 
 <script>
@@ -1452,6 +1465,70 @@
   };
   VIEWS.boards = viewBoards;
 
+  /* ===== 管理员：帖子管理 ===== */
+  var ADM = { mode:'menu', cat:null };
+
+  function isAdmin(){ return !!(ME && ME.role === 'admin'); }
+
+  function openAdm(){
+    if(!isAdmin() || !LIVE.post) return;
+    ADM.mode = 'menu';
+    ADM.cat = LIVE.post.category_id || null;
+    var w = document.getElementById('adModal');
+    if(!w) return;
+    paintAdm();
+    w.classList.add('open');
+    if(!(LIVE.cats && LIVE.cats.length)){
+      loadCats().then(function(){ paintAdm(); }).catch(function(){});
+    }
+  }
+  function closeAdm(){
+    var w = document.getElementById('adModal');
+    if(w) w.classList.remove('open');
+  }
+
+  function paintAdm(){
+    var box = document.getElementById('adBox');
+    if(!box) return;
+    var p = LIVE.post || {};
+    var h = '';
+    if(ADM.mode === 'move'){
+      h += '<div class="modal-head"><span class="modal-title">移动到板块</span><button class="btn-ghost" data-act="apMode" data-val="menu">返回</button></div>';
+      h += '<div class="ad-list">';
+      var cs = LIVE.cats || [];
+      if(!cs.length) h += '<div style="font-size:12.5px;color:var(--text-3);padding:4px 2px">还没有板块</div>';
+      for(var i=0;i<cs.length;i++){
+        h += '<button class="ad-item" data-act="apMoveTo" data-val="' + cs[i].id + '"><span>' + esc(cs[i].name) + '</span>' + (Number(p.category_id) === Number(cs[i].id) ? '<span class="ad-cur">当前</span>' : '') + '</button>';
+      }
+      h += '</div>';
+    } else if(ADM.mode === 'edit'){
+      h += '<div class="modal-head"><span class="modal-title">编辑帖子</span><button class="btn-ghost" data-act="apMode" data-val="menu">返回</button></div>';
+      h += '<div class="field"><input id="apTitle" maxlength="30" placeholder="标题" value="' + esc(p.title || '') + '"></div>';
+      h += '<div class="field"><textarea id="apBody" maxlength="3000" placeholder="正文" style="min-height:200px">' + esc(p.content || '') + '</textarea></div>';
+      h += '<div style="font-size:11.5px;font-weight:600;color:var(--text-3);margin:4px 0 8px"><span>选择板块</span></div>';
+      h += '<div class="pick" id="apPick">';
+      var cs2 = LIVE.cats || [];
+      for(var j=0;j<cs2.length;j++){
+        h += '<button data-act="apPickCat" data-val="' + cs2[j].id + '" class="' + (Number(ADM.cat) === Number(cs2[j].id) ? 'on' : '') + '">' + esc(cs2[j].name) + '</button>';
+      }
+      h += '</div>';
+      h += '<div class="modal-foot" style="margin-top:16px"><button class="btn-ghost" data-act="apMode" data-val="menu">返回</button><button class="btn-primary" style="padding:0 20px" data-act="apSave"><span>保存修改</span></button></div>';
+    } else if(ADM.mode === 'del'){
+      h += '<div class="modal-head"><span class="modal-title">删除帖子</span><button class="btn-ghost" data-act="apMode" data-val="menu">返回</button></div>';
+      h += '<div class="ad-warn">删除后，这篇帖子的评论、点赞和正文里的图片都会一起清掉，无法恢复。</div>';
+      h += '<div class="modal-foot"><button class="btn-ghost" data-act="apMode" data-val="menu">取消</button><button class="btn-primary ad-danger" style="padding:0 20px" data-act="apDelete"><span>确认删除</span></button></div>';
+    } else {
+      h += '<div class="modal-head"><span class="modal-title">管理帖子</span><button class="btn-ghost" data-act="apClose">关闭</button></div>';
+      h += '<div class="ad-list">';
+      h += '<button class="ad-item" data-act="apPin" data-val="' + (p.is_pinned ? 0 : 1) + '"><span>' + (p.is_pinned ? '取消置顶' : '置顶该帖') + '</span></button>';
+      h += '<button class="ad-item" data-act="apMode" data-val="move"><span>移动到其他板块</span></button>';
+      h += '<button class="ad-item" data-act="apMode" data-val="edit"><span>编辑标题与正文</span></button>';
+      h += '<button class="ad-item danger" data-act="apMode" data-val="del"><span>删除帖子</span></button>';
+      h += '</div>';
+    }
+    box.innerHTML = h;
+  }
+
   viewPost = function(){
     var p = LIVE.post;
     if(!p || !p.id){
@@ -1471,6 +1548,7 @@
     h += '<div class="a-meta"><div class="avatar" style="width:36px;height:36px;font-size:14px;background:linear-gradient(140deg,hsl(' + b.hue[0] + ' 80% 62%),hsl(' + b.hue[1] + ' 76% 52%))">' + esc(String(p.author_name || '匿').slice(0,1).toUpperCase()) + '</div>';
     h += '<div><span class="a-name">' + esc(p.author_name || '匿名') + '</span><span class="a-time">' + ago(p.created_at) + ' · ' + Number(p.view_count || 0) + ' 次浏览</span></div>';
     h += '<div class="spacer" style="flex:1"></div>';
+    if(isAdmin()) h += '<button class="btn-ghost" data-act="apOpen" style="height:32px;padding:0 13px;font-size:12.5px;font-weight:650"><span>管理</span></button>';
     h += '<button class="icon-btn" aria-label="分享" data-act="share">' + ico('ext',17) + '</button>';
     h += '</div>';
 
@@ -1662,6 +1740,83 @@
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
     if(!el) return;
     var act = el.getAttribute('data-act'), val = el.getAttribute('data-val');
+
+    if(act === 'apOpen'){ openAdm(); return; }
+    if(act === 'apClose'){ closeAdm(); return; }
+    if(act === 'apMode'){
+      ADM.mode = val || 'menu';
+      if(val === 'edit') ADM.cat = (LIVE.post && LIVE.post.category_id) || null;
+      paintAdm();
+      return;
+    }
+    if(act === 'apPickCat'){
+      ADM.cat = Number(val);
+      var pbs = document.querySelectorAll('#apPick button');
+      for(var pbi=0;pbi<pbs.length;pbi++) pbs[pbi].classList.toggle('on', Number(pbs[pbi].getAttribute('data-val')) === ADM.cat);
+      return;
+    }
+    if(act === 'apPin'){
+      if(!isAdmin() || !LIVE.post) return;
+      var pinned = Number(val) ? 1 : 0;
+      var pinId = LIVE.post.id;
+      api('/api/admin/posts/' + pinId + '/pin', { method:'POST', body:{ pinned: !!pinned } })
+        .then(function(){
+          LIVE.post.is_pinned = pinned;
+          toast(pinned ? '已置顶' : '已取消置顶');
+          closeAdm();
+          render();
+          loadPosts();
+        })
+        .catch(function(err){ toast(err.message || '操作失败'); });
+      return;
+    }
+    if(act === 'apMoveTo'){
+      if(!isAdmin() || !LIVE.post) return;
+      var mvId = LIVE.post.id, mvCid = Number(val);
+      api('/api/admin/posts/' + mvId + '/move', { method:'POST', body:{ category_id: mvCid } })
+        .then(function(){
+          var mvC = null;
+          for(var mi=0;mi<(LIVE.cats||[]).length;mi++) if(Number(LIVE.cats[mi].id) === mvCid) mvC = LIVE.cats[mi];
+          LIVE.post.category_id = mvCid;
+          LIVE.post.category_name = mvC ? mvC.name : '未分类';
+          toast('已移动到「' + (mvC ? mvC.name : '未分类') + '」');
+          closeAdm();
+          render();
+        })
+        .catch(function(err){ toast(err.message || '移动失败'); });
+      return;
+    }
+    if(act === 'apSave'){
+      if(!isAdmin() || !LIVE.post) return;
+      var et = document.getElementById('apTitle'), eb = document.getElementById('apBody');
+      var nt = et ? et.value.trim() : '', nb = eb ? eb.value.trim() : '';
+      if(nt.length < 2){ if(et) et.focus(); toast('标题不能为空'); return; }
+      if(nb.length < 2){ if(eb) eb.focus(); toast('正文不能为空'); return; }
+      var svId = LIVE.post.id;
+      api('/api/posts/' + svId, { method:'PUT', body:{ title: nt, content: nb, category_id: ADM.cat } })
+        .then(function(){
+          toast('已保存');
+          closeAdm();
+          loadPost(svId);
+          loadPosts();
+        })
+        .catch(function(err){ toast(err.message || '保存失败'); });
+      return;
+    }
+    if(act === 'apDelete'){
+      if(!isAdmin() || !LIVE.post) return;
+      var dlId = LIVE.post.id;
+      api('/api/admin/posts/' + dlId, { method:'DELETE' })
+        .then(function(){
+          toast('帖子已删除');
+          closeAdm();
+          LIVE.post = null;
+          go('home');
+          loadPosts();
+        })
+        .catch(function(err){ toast(err.message || '删除失败'); });
+      return;
+    }
 
     if(act === 'like'){
       e.stopPropagation(); e.preventDefault();

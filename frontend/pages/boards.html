@@ -230,6 +230,17 @@
   .d-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:var(--card);color:var(--text);font-family:inherit;font-size:14px;font-weight:600;padding:13px;border-radius:16px;box-shadow:var(--card-shadow);cursor:pointer;transition:transform .2s,color .2s;}
   .d-btn:active{transform:scale(.96);}
   .d-btn.liked{color:#FF2D55;}
+  /* 管理员：帖子管理 */
+  .ad-bar{display:flex;justify-content:flex-end;margin:-10px 0 12px;}
+  .ad-btn{border:0;background:var(--fill);color:var(--accent);font-family:inherit;font-size:13px;font-weight:650;padding:8px 14px;border-radius:12px;cursor:pointer;}
+  .ad-btn:active{transform:scale(.96);}
+  .ad-list{display:flex;flex-direction:column;gap:8px;}
+  .ad-item{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;width:100%;text-align:left;background:var(--card);color:var(--text);font-family:inherit;font-size:14.5px;font-weight:600;padding:14px 16px;border-radius:14px;cursor:pointer;box-shadow:var(--card-shadow);}
+  .ad-item:active{transform:scale(.985);}
+  .ad-item.danger{color:#FF3B30;}
+  .ad-cur{font-size:11.5px;font-weight:600;color:var(--text-3);}
+  .ad-warn{font-size:13px;line-height:1.65;color:var(--text-2);margin:2px 2px 16px;}
+  .ad-danger{background:#FF3B30 !important;}
   .comment{display:flex;gap:11px;padding:14px 0;border-top:.5px solid var(--sep);}
   .comment .avatar{width:30px;height:30px;font-size:12px;}
   .c-body{flex:1;min-width:0;}
@@ -357,6 +368,11 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <div class="sheet-wrap" id="admWrap">
+    <div class="sheet-scrim" data-act="apClose"></div>
+    <div class="sheet" id="admSheet"></div>
   </div>
 
   <div id="toast"></div>
@@ -853,6 +869,79 @@
   }
 
   /* ===== 视图：详情 ===== */
+  /* ===== 管理员：帖子管理 ===== */
+  var ADM = { mode:'menu', cat:null };
+
+  function isAdmin(){ var u = currentUser(); return !!(u && u.role === 'admin'); }
+
+  function openAdm(){
+    if(!isAdmin() || !S.post) return;
+    ADM.mode = 'menu';
+    ADM.cat = S.post.category_id || null;
+    var w = document.getElementById('admWrap');
+    if(!w) return;
+    paintAdm();
+    w.classList.add('open');
+    if(!S.cats || !S.cats.length){
+      loadCats(true).then(function(){ paintAdm(); }).catch(function(){});
+    }
+  }
+  function closeAdm(){
+    var w = document.getElementById('admWrap');
+    if(w) w.classList.remove('open');
+  }
+
+  function paintAdm(){
+    var box = document.getElementById('admSheet');
+    if(!box) return;
+    var p = S.post || {};
+    var h = '<div class="grip"></div>';
+    if(ADM.mode === 'move'){
+      h += '<div class="sheet-head"><h3>移动到板块</h3><button class="sheet-done" data-act="apMode" data-val="menu">返回</button></div>';
+      h += '<div class="sheet-sec"><div class="ad-list">';
+      var cs = S.cats || [];
+      if(!cs.length) h += '<div style="font-size:13px;color:var(--text-3);padding:6px 2px">还没有板块</div>';
+      for(var i=0;i<cs.length;i++){
+        h += '<button class="ad-item" data-act="apMoveTo" data-val="'+cs[i].id+'"><span>'+esc(cs[i].name)+'</span>'+(Number(p.category_id)===Number(cs[i].id)?'<span class="ad-cur">当前</span>':'')+'</button>';
+      }
+      h += '</div></div>';
+    } else if(ADM.mode === 'edit'){
+      h += '<div class="sheet-head"><h3>编辑帖子</h3><button class="sheet-done" data-act="apMode" data-val="menu">返回</button></div>';
+      h += '<div class="sheet-sec">';
+      h += '<div class="field" style="margin-bottom:10px"><input id="apTitle" maxlength="30" placeholder="标题" value="'+esc(p.title||'')+'"></div>';
+      h += '<div class="field" style="margin-bottom:10px"><textarea id="apBody" maxlength="3000" placeholder="正文" style="min-height:170px">'+esc(p.content||'')+'</textarea></div>';
+      h += '<div class="sheet-label">板块</div><div class="pick" id="apPick">';
+      var cs2 = S.cats || [];
+      for(var j=0;j<cs2.length;j++){
+        h += '<button data-act="apPickCat" data-val="'+cs2[j].id+'" class="'+(Number(ADM.cat)===Number(cs2[j].id)?'on':'')+'">'+esc(cs2[j].name)+'</button>';
+      }
+      h += '</div><div style="height:16px"></div>';
+      h += '<button class="primary" data-act="apSave">保存修改</button>';
+      h += '<div style="height:12px"></div></div>';
+    } else if(ADM.mode === 'del'){
+      h += '<div class="sheet-head"><h3>删除帖子</h3><button class="sheet-done" data-act="apMode" data-val="menu">返回</button></div>';
+      h += '<div class="sheet-sec">';
+      h += '<div class="ad-warn">删除后，这篇帖子的评论、点赞和正文里的图片都会一起清掉，无法恢复。</div>';
+      h += '<button class="primary ad-danger" data-act="apDelete">确认删除</button>';
+      h += '<div style="height:12px"></div></div>';
+    } else {
+      h += '<div class="sheet-head"><h3>管理帖子</h3><button class="sheet-done" data-act="apClose">关闭</button></div>';
+      h += '<div class="sheet-sec"><div class="ad-list">';
+      h += '<button class="ad-item" data-act="apPin" data-val="'+(p.is_pinned?0:1)+'"><span>'+(p.is_pinned?'取消置顶':'置顶该帖')+'</span></button>';
+      h += '<button class="ad-item" data-act="apMode" data-val="move"><span>移动到其他板块</span></button>';
+      h += '<button class="ad-item" data-act="apMode" data-val="edit"><span>编辑标题与正文</span></button>';
+      h += '<button class="ad-item danger" data-act="apMode" data-val="del"><span>删除帖子</span></button>';
+      h += '</div></div>';
+    }
+    box.innerHTML = h;
+  }
+
+  function refreshPost(){
+    var pid = S.post && S.post.id;
+    if(pid) loadPost(pid);
+    try{ loadPosts(false); }catch(e){}
+  }
+
   function viewPost(id){
     var p = S.post;
     if(!p) return skeleton(2) + '<div class="skeleton" style="height:220px"></div>';
@@ -869,6 +958,7 @@
     else h += '<div class="avatar" style="'+avStyle(p.author_name)+'">'+esc(initials(p.author_name))+'</div>';
     h += '<div><span class="d-name">'+esc(p.author_name||'匿名')+'</span>';
     h += '<span class="d-time">'+ago(p.created_at)+' · '+(p.view_count||0)+' 次浏览</span></div></div>';
+    if(isAdmin()) h += '<div class="ad-bar"><button class="ad-btn" data-act="apOpen">管理帖子</button></div>';
     h += '<div class="d-body">'+paras+'</div>';
     h += '<div class="d-actions">';
     h += '<button class="d-btn '+(p.liked?'liked':'')+'" id="likeBtn" data-act="like" data-val="'+p.id+'">'+ico('heart',18)+'<span>'+(p.liked?'已赞 ':'赞 ')+num(p.like_count)+'</span></button>';
@@ -1156,6 +1246,83 @@
     if(act === 'fb'){ location.hash = '#/fb'; return; }
 
     if(act === 'back'){ location.hash = val || '#/'; return; }
+
+    if(act === 'apOpen'){ openAdm(); return; }
+    if(act === 'apClose'){ closeAdm(); return; }
+    if(act === 'apMode'){
+      ADM.mode = val || 'menu';
+      if(val === 'edit') ADM.cat = (S.post && S.post.category_id) || null;
+      paintAdm();
+      return;
+    }
+    if(act === 'apPickCat'){
+      ADM.cat = Number(val);
+      var ab = document.querySelectorAll('#apPick button');
+      for(var abi=0;abi<ab.length;abi++) ab[abi].classList.toggle('on', Number(ab[abi].getAttribute('data-val')) === ADM.cat);
+      return;
+    }
+    if(act === 'apPin'){
+      if(!isAdmin() || !S.post) return;
+      var apPinned = Number(val) ? 1 : 0;
+      var apId = S.post.id;
+      api('/api/admin/posts/' + apId + '/pin', { method:'POST', body:{ pinned: !!apPinned } })
+        .then(function(){
+          S.post.is_pinned = apPinned;
+          toast(apPinned ? '已置顶' : '已取消置顶');
+          closeAdm();
+          paint(viewPost(apId));
+          try{ loadPosts(false); }catch(e){}
+        })
+        .catch(function(err){ toast(err.message || '操作失败'); });
+      return;
+    }
+    if(act === 'apMoveTo'){
+      if(!isAdmin() || !S.post) return;
+      var apId2 = S.post.id;
+      var apCid = Number(val);
+      api('/api/admin/posts/' + apId2 + '/move', { method:'POST', body:{ category_id: apCid } })
+        .then(function(){
+          var apC = catById(apCid);
+          S.post.category_id = apCid;
+          S.post.category_name = apC ? apC.name : '未分类';
+          toast('已移动到「' + (apC ? apC.name : '未分类') + '」');
+          closeAdm();
+          paint(viewPost(apId2));
+          try{ loadPosts(false); }catch(e){}
+        })
+        .catch(function(err){ toast(err.message || '移动失败'); });
+      return;
+    }
+    if(act === 'apSave'){
+      if(!isAdmin() || !S.post) return;
+      var apT = document.getElementById('apTitle'), apB = document.getElementById('apBody');
+      var apNt = apT ? apT.value.trim() : '', apNb = apB ? apB.value.trim() : '';
+      if(apNt.length < 2){ if(apT) apT.focus(); toast('标题不能为空'); return; }
+      if(apNb.length < 2){ if(apB) apB.focus(); toast('正文不能为空'); return; }
+      var apId3 = S.post.id;
+      api('/api/posts/' + apId3, { method:'PUT', body:{ title: apNt, content: apNb, category_id: ADM.cat } })
+        .then(function(){
+          toast('已保存');
+          closeAdm();
+          refreshPost();
+        })
+        .catch(function(err){ toast(err.message || '保存失败'); });
+      return;
+    }
+    if(act === 'apDelete'){
+      if(!isAdmin() || !S.post) return;
+      var apId4 = S.post.id;
+      api('/api/admin/posts/' + apId4, { method:'DELETE' })
+        .then(function(){
+          toast('帖子已删除');
+          closeAdm();
+          S.post = null;
+          try{ loadPosts(false); }catch(e){}
+          location.hash = '#/';
+        })
+        .catch(function(err){ toast(err.message || '删除失败'); });
+      return;
+    }
 
     if(act === 'openSheet'){ document.getElementById('sheetWrap').classList.add('open'); return; }
     if(act === 'closeSheet'){ document.getElementById('sheetWrap').classList.remove('open'); return; }

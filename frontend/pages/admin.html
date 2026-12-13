@@ -210,6 +210,7 @@
         <button data-tab="0" class="on">用户</button>
         <button data-tab="1">分类</button>
         <button data-tab="2">设置</button>
+        <button data-tab="3">帖子</button>
       </div>
 
       <div class="panels" id="panels">
@@ -224,6 +225,10 @@
         <div class="panel">
           <div class="group" id="setList"></div>
           <button class="primary" id="saveSettings">保存设置</button>
+        </div>
+        <div class="panel">
+          <input class="search" id="pSearch" placeholder="搜索标题或作者">
+          <div class="group" id="postList"><div class="empty">加载中…</div></div>
         </div>
       </div>
     </div>
@@ -245,6 +250,15 @@
       <button class="ghost" id="editVerify">手动验证</button>
       <button class="danger" id="editDelete">删除此用户</button>
     </div>
+  </div>
+</div>
+
+<div class="sheet-wrap" id="moveWrap">
+  <div class="sheet-scrim" id="moveScrim"></div>
+  <div class="sheet">
+    <div class="grip"></div>
+    <div class="sheet-head"><h3>移动到板块</h3><button class="sheet-done" id="moveDone">关闭</button></div>
+    <div class="sheet-body" id="moveList"></div>
   </div>
 </div>
 
@@ -415,6 +429,107 @@
     return api(path, { method:'POST', headers: secHeaders(), body: JSON.stringify(body || {}) });
   }
 
+  /* ---------- 帖子管理 ---------- */
+  var ICON_PIN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 4h5.2l-.9 6.6 3.5 3.6H6.8l3.5-3.6L9.4 4Z"/><path d="M12 14.2V20"/></svg>';
+  var ICON_MOVE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>';
+  var ICON_DEL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+
+  function loadPosts(){
+    return api('/posts?limit=100&sort_by=time').then(function(d){
+      posts = (d && d.posts) || [];
+      renderPosts();
+    }).catch(function(e){
+      var box = document.getElementById('postList');
+      if(box) box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>';
+      fitHeight();
+    });
+  }
+
+  function renderPosts(){
+    var inp = document.getElementById('pSearch');
+    var q = ((inp && inp.value) || '').trim().toLowerCase();
+    var list = posts;
+    if(q) list = posts.filter(function(p){
+      return (p.title || '').toLowerCase().indexOf(q) >= 0 || (p.author_name || '').toLowerCase().indexOf(q) >= 0;
+    });
+    var box = document.getElementById('postList');
+    if(!box) return;
+    if(!list.length){ box.innerHTML = '<div class="empty">没有匹配的帖子</div>'; fitHeight(); return; }
+    box.innerHTML = list.map(function(p){
+      var pin = p.is_pinned ? '<span class="badge admin">置顶</span>' : '';
+      var meta = [p.category_name || '未分类', p.author_name || '匿名', (p.view_count || 0) + ' 浏览', (p.like_count || 0) + ' 赞', (p.comment_count || 0) + ' 评'].join(' · ');
+      return '<div class="u-row" style="cursor:default">' +
+        '<div class="u-av">' + esc((p.title || '?').slice(0, 1)) + '</div>' +
+        '<div class="u-main" style="min-width:0;overflow:hidden"><div class="u-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(p.title || '(无标题)') + pin + '</div>' +
+        '<div class="u-mail" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(meta) + '</div></div>' +
+        '<button class="mini" data-act="pin" data-pid="' + p.id + '" data-pinned="' + (p.is_pinned ? 1 : 0) + '" title="' + (p.is_pinned ? '取消置顶' : '置顶') + '">' + ICON_PIN + '</button>' +
+        '<button class="mini" data-act="move" data-pid="' + p.id + '" title="移动板块">' + ICON_MOVE + '</button>' +
+        '<button class="mini del" data-act="del" data-pid="' + p.id + '" title="删除">' + ICON_DEL + '</button>' +
+        '</div>';
+    }).join('');
+    fitHeight();
+  }
+
+  var moveId = null;
+  function openMove(id){
+    moveId = id;
+    var box = document.getElementById('moveList');
+    box.innerHTML = cats.length
+      ? cats.map(function(c){ return '<button class="ghost" data-cid="' + c.id + '">' + esc(c.name) + '</button>'; }).join('')
+      : '<div class="empty">还没有分类</div>';
+    document.getElementById('moveWrap').classList.add('open');
+  }
+  function closeMove(){ document.getElementById('moveWrap').classList.remove('open'); }
+
+  var pSearchEl = document.getElementById('pSearch');
+  if(pSearchEl) pSearchEl.addEventListener('input', renderPosts);
+  var postListEl = document.getElementById('postList');
+  if(postListEl) postListEl.addEventListener('click', function(e){
+    var b = e.target.closest('button[data-act]'); if(!b) return;
+    var act = b.getAttribute('data-act');
+    var id = +b.getAttribute('data-pid');
+    if(act === 'pin'){
+      var pinned = b.getAttribute('data-pinned') === '1' ? 0 : 1;
+      jpost('/admin/posts/' + id + '/pin', { pinned: !!pinned }).then(function(){
+        for(var i = 0; i < posts.length; i++) if(posts[i].id === id) posts[i].is_pinned = pinned;
+        ok(pinned ? '已置顶' : '已取消置顶');
+        renderPosts();
+      }).catch(function(err){ showAlert(err.message); });
+      return;
+    }
+    if(act === 'move'){ openMove(id); return; }
+    if(act === 'del'){
+      var p = null;
+      for(var j = 0; j < posts.length; j++) if(posts[j].id === id) p = posts[j];
+      if(!confirm('确认删除《' + ((p && p.title) || '这篇帖子') + '》？评论、点赞和图片会一起清掉。')) return;
+      api('/admin/posts/' + id, { method:'DELETE', headers: secHeaders() }).then(function(){
+        posts = posts.filter(function(x){ return x.id !== id; });
+        ok('帖子已删除');
+        renderPosts();
+        api('/admin/stats').then(function(d){
+          var st = document.getElementById('stPosts');
+          if(st && d.posts != null) st.textContent = d.posts;
+        }).catch(function(){});
+      }).catch(function(err){ showAlert(err.message); });
+      return;
+    }
+  });
+
+  var moveListEl = document.getElementById('moveList');
+  if(moveListEl) moveListEl.addEventListener('click', function(e){
+    var b = e.target.closest('button[data-cid]'); if(!b) return;
+    var cid = +b.getAttribute('data-cid');
+    jpost('/admin/posts/' + moveId + '/move', { category_id: cid }).then(function(){
+      ok('已移动板块');
+      closeMove();
+      loadPosts();
+    }).catch(function(err){ showAlert(err.message); });
+  });
+  var moveScrimEl = document.getElementById('moveScrim');
+  if(moveScrimEl) moveScrimEl.addEventListener('click', closeMove);
+  var moveDoneEl = document.getElementById('moveDone');
+  if(moveDoneEl) moveDoneEl.addEventListener('click', closeMove);
+
   /* ---------- 面板滑动 ---------- */
   var panels = document.getElementById('panels');
   var tabs = document.getElementById('tabs');
@@ -449,7 +564,7 @@
   setInterval(fitHeight, 700);
 
   /* ---------- 数据 ---------- */
-  var users = [], cats = [], settings = { turnstile_enabled:false, notify_on_user_delete:false, notify_on_username_change:false, notify_on_avatar_change:false, notify_on_manual_verify:false };
+  var users = [], cats = [], posts = [], settings = { turnstile_enabled:false, notify_on_user_delete:false, notify_on_username_change:false, notify_on_avatar_change:false, notify_on_manual_verify:false };
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function initials(s){ return (s || '?').slice(0,1).toUpperCase(); }
@@ -465,6 +580,7 @@
     loadUsers();
     loadCats();
     loadSettings();
+    loadPosts();
   }
 
   function loadUsers(){
