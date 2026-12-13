@@ -1390,6 +1390,51 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			}
 		}
 
+		// POST /api/admin/users/:id/mail (Quick email to a user)
+		if (url.pathname.match(/^\/api\/admin\/users\/\d+\/mail$/) && method === 'POST') {
+			const id = url.pathname.split('/')[4];
+			try {
+				const userPayload = await authenticate(request);
+				if (userPayload.role !== 'admin') return jsonResponse({ error: 'Unauthorized' }, 403);
+
+				const body = await request.json() as { subject?: string; content?: string };
+				const subject = String(body.subject || '').trim() || '来自 CForum 站长的私信';
+				const content = String(body.content || '').trim();
+				if (!content) return jsonResponse({ error: '请填写私信内容' }, 400);
+				if (content.length > 3000) return jsonResponse({ error: '私信内容最多 3000 字' }, 400);
+				if (subject.length > 80) return jsonResponse({ error: '标题最多 80 字' }, 400);
+
+				const user = await env.cforum_db.prepare('SELECT id, email, username FROM users WHERE id = ?').bind(id).first<{ id: number; email: string; username: string }>();
+				if (!user) return jsonResponse({ error: 'User not found' }, 404);
+				if (!user.email) return jsonResponse({ error: '该用户没有可用的邮箱' }, 400);
+
+				const mailEsc = (v: string) => String(v)
+					.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+					.replace(/"/g, '&quot;');
+				const paragraphs = mailEsc(content).split('\n')
+					.map(line => line.trim() ? `<p>${line}</p>` : '<p style="height:8px"></p>')
+					.join('');
+				const emailHtml = `
+					<h1>${mailEsc(subject)}</h1>
+					<p>${mailEsc(user.username)}，你好：</p>
+					${paragraphs}
+					<p style="color:#888;font-size:12px;margin-top:20px">—— CForum 站长<br>本邮件由管理员在后台手动发送，可直接回复与站长联系：${getBaseUrl()}</p>
+				`;
+
+				try {
+					await sendEmail(user.email, subject, emailHtml, env);
+				} catch (err) {
+					console.error('[Admin mail] send failed', err);
+					return jsonResponse({ error: '邮件发送失败，请检查邮箱服务配置后重试' }, 502);
+				}
+				await security.logAudit(userPayload.id, 'ADMIN_SEND_MAIL', 'user', String(id), { subject }, request);
+
+				return jsonResponse({ success: true, to: user.email });
+			} catch (e) {
+				return handleError(e);
+			}
+		}
+
 		// DELETE /api/admin/users/:id
 		if (url.pathname.startsWith('/api/admin/users/') && method === 'DELETE') {
 			const id = url.pathname.split('/').pop();

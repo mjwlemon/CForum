@@ -169,6 +169,12 @@
   .mini{border:0;background:transparent;color:var(--text-3);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;cursor:pointer;}
   .mini:active{background:var(--fill);}
   .mini.del{color:#FF453A;}
+  .mini.mail{color:var(--accent,#0A84FF);margin-right:2px;}
+  .fld textarea{border:0;outline:0;background:var(--fill);border-radius:12px;padding:12px 14px;font-family:inherit;font-size:14.5px;line-height:1.55;color:var(--text);width:100%;resize:vertical;min-height:132px;}
+  .fld textarea::placeholder{color:var(--text-3);}
+  .mail-to{background:var(--fill);border-radius:12px;padding:11px 14px;font-size:14px;color:var(--text);word-break:break-all;}
+  .mail-to b{font-weight:650;}
+  .mail-tip{font-size:12px;color:var(--text-3);line-height:1.5;margin:-2px 0 14px;}
   .cat-row{display:flex;align-items:center;gap:10px;padding:12px 16px;position:relative;}
   .cat-row + .cat-row::before{content:'';position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep);}
   .cat-name{flex:1;font-size:15.5px;letter-spacing:-.2px;border:0;background:transparent;color:var(--text);font-family:inherit;padding:4px 0;outline:0;min-width:0;}
@@ -289,6 +295,21 @@
       <button class="ghost" id="editResend">重发验证邮件</button>
       <button class="ghost" id="editVerify">手动验证</button>
       <button class="danger" id="editDelete">删除此用户</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-wrap" id="mailWrap">
+  <div class="sheet-scrim" id="mailScrim"></div>
+  <div class="sheet">
+    <div class="grip"></div>
+    <div class="sheet-head"><h3>私信用户</h3><button class="sheet-done" id="mailDone">关闭</button></div>
+    <div class="sheet-body">
+      <div class="fld"><label>收件人</label><div class="mail-to" id="mailTo">–</div></div>
+      <div class="fld"><label>标题</label><input id="mailSubject" maxlength="80" placeholder="来自 CForum 站长的私信"></div>
+      <div class="fld"><label>内容</label><textarea id="mailBody" maxlength="3000" placeholder="例如：你帖子里的附件已重新上传，可以再试一次；有问题直接回复这里就行。"></textarea></div>
+      <div class="mail-tip">邮件会直接发送到该账号的注册邮箱，发送记录会写入审计日志。</div>
+      <button class="primary" id="mailSend">发送邮件</button>
     </div>
   </div>
 </div>
@@ -655,6 +676,7 @@
       return '<div class="u-row" data-id="' + u.id + '">' + av +
         '<div class="u-main"><div class="u-name">' + esc(u.username || '未命名') + badgeAdmin + badgeVer + '</div>' +
         '<div class="u-mail">' + esc(u.email || '') + '</div></div>' +
+        '<button class="mini mail" data-mail="' + u.id + '" title="私信该用户（邮箱）" aria-label="私信"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></button>' +
         '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div>';
     }).join('');
     fitHeight();
@@ -662,10 +684,45 @@
   document.getElementById('search').addEventListener('input', renderUsers);
 
   document.getElementById('userList').addEventListener('click', function(e){
+    var mailBtn = e.target.closest('[data-mail]');
+    if(mailBtn){
+      var mid = +mailBtn.getAttribute('data-mail');
+      var mu = users.filter(function(x){ return x.id === mid; })[0];
+      if(mu) openMail(mu);
+      return;
+    }
     var row = e.target.closest('.u-row'); if(!row) return;
     var id = +row.getAttribute('data-id');
     var u = users.filter(function(x){ return x.id === id; })[0];
     if(u) openEdit(u);
+  });
+
+  /* ---------- 私信用户（发邮件） ---------- */
+  var mailWrap = document.getElementById('mailWrap');
+  var mailId = 0;
+
+  function openMail(u){
+    mailId = u.id;
+    document.getElementById('mailTo').innerHTML = '发给 <b>' + esc(u.username || '未命名') + '</b> · ' + esc(u.email || '该用户没有邮箱');
+    document.getElementById('mailSubject').value = '';
+    document.getElementById('mailBody').value = '';
+    mailWrap.classList.add('open');
+    setTimeout(function(){ document.getElementById('mailSubject').focus(); }, 180);
+  }
+  function closeMail(){ mailWrap.classList.remove('open'); }
+  document.getElementById('mailDone').addEventListener('click', closeMail);
+  document.getElementById('mailScrim').addEventListener('click', closeMail);
+
+  document.getElementById('mailSend').addEventListener('click', function(){
+    var b = this;
+    var subject = document.getElementById('mailSubject').value.trim();
+    var content = document.getElementById('mailBody').value.trim();
+    if(!content){ showAlert('请先写点内容'); return; }
+    b.disabled = true; b.textContent = '发送中…';
+    jpost('/admin/users/' + mailId + '/mail', { subject: subject || undefined, content: content })
+      .then(function(d){ closeMail(); ok('已发送到 ' + (d && d.to ? d.to : '用户邮箱')); })
+      .catch(function(e){ showAlert(e.message); })
+      .then(function(){ b.disabled = false; b.textContent = '发送邮件'; });
   });
 
   function loadCats(){
