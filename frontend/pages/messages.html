@@ -1153,6 +1153,7 @@
     var val = el.getAttribute('data-val');
 
     if(act === 'go'){ if(val) location.hash = val; return; }
+    if(act === 'fb'){ location.hash = '#/fb'; return; }
 
     if(act === 'back'){ location.hash = val || '#/'; return; }
 
