@@ -241,6 +241,11 @@
   .ad-cur{font-size:11.5px;font-weight:600;color:var(--text-3);}
   .ad-warn{font-size:13px;line-height:1.65;color:var(--text-2);margin:2px 2px 16px;}
   .ad-danger{background:#FF3B30 !important;}
+  /* 上传 */
+  .up-bar{display:flex;align-items:center;gap:10px;padding:0 4px 12px;}
+  .up-btn{border:0;background:var(--fill);color:var(--accent);font-family:inherit;font-size:13.5px;font-weight:650;padding:10px 16px;border-radius:13px;cursor:pointer;flex:0 0 auto;}
+  .up-btn:active{transform:scale(.97);}
+  .up-stat{font-size:12px;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .comment{display:flex;gap:11px;padding:14px 0;border-top:.5px solid var(--sep);}
   .comment .avatar{width:30px;height:30px;font-size:12px;}
   .c-body{flex:1;min-width:0;}
@@ -369,6 +374,8 @@
       </div>
     </div>
   </div>
+
+  <input type="file" id="fileInput" multiple style="display:none">
 
   <div class="sheet-wrap" id="admWrap">
     <div class="sheet-scrim" data-act="apClose"></div>
@@ -869,6 +876,141 @@
   }
 
   /* ===== 视图：详情 ===== */
+  /* ===== 上传（图片压缩 + 附件） ===== */
+  var UP = { busy:false };
+
+  function upStat(txt, err){
+    var el = document.getElementById('upStat');
+    if(!el) return;
+    el.textContent = txt || '';
+    el.style.color = err ? '#FF3B30' : 'var(--text-3)';
+  }
+  function fmtSize(b){
+    b = Number(b || 0);
+    if(b >= 1048576) return (b/1048576).toFixed(1) + ' MB';
+    if(b >= 1024) return Math.round(b/1024) + ' KB';
+    return b + ' B';
+  }
+
+  function compressImage(file){
+    return new Promise(function(resolve){
+      if(!file || !/^image\//.test(file.type || '')) return resolve(file);
+      if(file.type === 'image/gif' || file.type === 'image/svg+xml') return resolve(file);
+      if(file.size <= 300*1024) return resolve(file);
+      try{
+        createImageBitmap(file, { imageOrientation:'from-image' }).then(function(bmp){
+          var longest = Math.max(bmp.width, bmp.height);
+          var scale = longest > 2000 ? 2000/longest : 1;
+          var w = Math.max(1, Math.round(bmp.width*scale));
+          var h = Math.max(1, Math.round(bmp.height*scale));
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          var ctx = cv.getContext('2d');
+          if(!ctx){ resolve(file); return; }
+          ctx.drawImage(bmp, 0, 0, w, h);
+          if(bmp.close) bmp.close();
+          cv.toBlob(function(blob){
+            if(!blob || blob.size >= file.size){ resolve(file); return; }
+            var base = (file.name || 'image').replace(/\.[^./\\]+$/, '') || 'image';
+            var ext = (blob.type === 'image/webp') ? '.webp' : '.jpg';
+            try{ resolve(new File([blob], base + ext, { type: blob.type || 'image/jpeg', lastModified: Date.now() })); }
+            catch(e){ resolve(file); }
+          }, 'image/webp', 0.82);
+        }).catch(function(){ resolve(file); });
+      }catch(e){ resolve(file); }
+    });
+  }
+
+  function uploadOne(file, idx, total){
+    return compressImage(file).then(function(f){
+      var isImg = /^image\//.test(f.type || '');
+      var limit = isImg ? 2*1024*1024 : 50*1024*1024;
+      if(f.size > limit){
+        throw new Error(isImg ? '图片过大（压缩后仍超过 2MB）' : '文件过大（最大 50MB）');
+      }
+      return new Promise(function(resolve, reject){
+        var fd = new FormData();
+        fd.append('file', f, f.name || 'file');
+        fd.append('type', 'post');
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', API + '/api/upload');
+        xhr.setRequestHeader('Authorization', 'Bearer ' + token());
+        xhr.setRequestHeader('X-Timestamp', String(Math.floor(Date.now()/1000)));
+        xhr.setRequestHeader('X-Nonce', (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+        xhr.upload.onprogress = function(ev){
+          if(ev.lengthComputable) upStat('上传中 ' + idx + '/' + total + ' · ' + Math.min(99, Math.round(ev.loaded/ev.total*100)) + '%');
+        };
+        xhr.onload = function(){
+          var d = null;
+          try{ d = JSON.parse(xhr.responseText || '{}'); }catch(e){}
+          if(xhr.status >= 200 && xhr.status < 300 && d && d.url){ resolve({ data:d, raw:f }); }
+          else reject(new Error((d && d.error) || ('上传失败（' + xhr.status + '）')));
+        };
+        xhr.onerror = function(){ reject(new Error('网络错误，上传中断')); };
+        xhr.ontimeout = function(){ reject(new Error('上传超时')); };
+        xhr.send(fd);
+      });
+    });
+  }
+
+  function insertSnippet(s){
+    var ta = document.getElementById('fBody') || document.getElementById('apBody');
+    if(!ta){ toast('编辑区不在当前页'); return; }
+    var v = ta.value || '';
+    var a = (typeof ta.selectionStart === 'number') ? ta.selectionStart : v.length;
+    var b = (typeof ta.selectionEnd === 'number') ? ta.selectionEnd : a;
+    if(a > b){ var t0 = a; a = b; b = t0; }
+    if(a > v.length) a = v.length;
+    if(b > v.length) b = v.length;
+    var lead = (a > 0 && v.charAt(a-1) !== '\n') ? '\n' : '';
+    var ins = lead + s + '\n';
+    ta.value = v.slice(0, a) + ins + v.slice(b);
+    try{ ta.selectionStart = ta.selectionEnd = a + ins.length; }catch(e){}
+    if(ta.focus) ta.focus();
+  }
+
+  function handleFiles(list){
+    if(!list || !list.length) return;
+    if(!token()){ needLogin(); return; }
+    if(UP.busy){ toast('上一批还在上传，稍等一下'); return; }
+    UP.busy = true;
+    var files = [];
+    for(var i=0;i<list.length;i++) files.push(list[i]);
+    var okN = 0, failN = 0;
+    var chain = Promise.resolve();
+    files.forEach(function(f, i){
+      chain = chain.then(function(){
+        upStat('上传中 ' + (i+1) + '/' + files.length + ' …');
+        return uploadOne(f, i+1, files.length).then(function(r){
+          var nm = r.data.name || f.name || '文件';
+          if(r.data.is_image || /^image\//.test(f.type || '')){
+            insertSnippet('![' + nm + '](' + r.data.url + ')');
+          } else {
+            insertSnippet('📎 [' + nm + '（' + fmtSize(r.data.size || f.size) + '）](' + r.data.url + '?download=' + encodeURIComponent(nm) + ')');
+          }
+          okN++;
+        }).catch(function(err){
+          failN++;
+          upStat(err.message || '上传失败', true);
+        });
+      });
+    });
+    chain.then(function(){
+      UP.busy = false;
+      if(okN && !failN){ upStat('已插入 ' + okN + ' 个文件'); toast('上传完成，已插入正文'); }
+      else if(okN && failN){ upStat('成功 ' + okN + '，失败 ' + failN, true); }
+      setTimeout(function(){ if(!UP.busy) upStat(''); }, 5000);
+    });
+  }
+
+  document.addEventListener('change', function(e){
+    var t = e.target;
+    if(t && t.id === 'fileInput'){
+      handleFiles(t.files);
+      t.value = '';
+    }
+  });
+
   /* ===== 管理员：帖子管理 ===== */
   var ADM = { mode:'menu', cat:null };
 
@@ -915,7 +1057,8 @@
       for(var j=0;j<cs2.length;j++){
         h += '<button data-act="apPickCat" data-val="'+cs2[j].id+'" class="'+(Number(ADM.cat)===Number(cs2[j].id)?'on':'')+'">'+esc(cs2[j].name)+'</button>';
       }
-      h += '</div><div style="height:16px"></div>';
+      h += '</div><div style="height:12px"></div>';
+      h += '<div class="up-bar"><button class="up-btn" data-act="pickFile">＋ 图片 / 文件</button><span class="up-stat" id="upStat">图片 ≤2MB，文件 ≤50MB</span></div>';
       h += '<button class="primary" data-act="apSave">保存修改</button>';
       h += '<div style="height:12px"></div></div>';
     } else if(ADM.mode === 'del'){
@@ -1032,7 +1175,8 @@
       }
     }
     h += '</div>';
-    h += '<div style="height:18px"></div>';
+    h += '<div class="up-bar"><button class="up-btn" data-act="pickFile">＋ 图片 / 文件</button><span class="up-stat" id="upStat">图片 ≤2MB，文件 ≤50MB</span></div>';
+    h += '<div style="height:8px"></div>';
     h += '<button class="primary" id="fSend" data-act="publish">发布</button>';
     h += '<div style="height:26px"></div></div>';
     return h;
@@ -1247,6 +1391,12 @@
 
     if(act === 'back'){ location.hash = val || '#/'; return; }
 
+    if(act === 'pickFile'){
+      if(!token()){ needLogin(); return; }
+      var fi = document.getElementById('fileInput');
+      if(fi) fi.click();
+      return;
+    }
     if(act === 'apOpen'){ openAdm(); return; }
     if(act === 'apClose'){ closeAdm(); return; }
     if(act === 'apMode'){
