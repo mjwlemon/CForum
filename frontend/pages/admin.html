@@ -112,6 +112,18 @@
     .sheet{left:50%;right:auto;transform:translate(-50%,102%);width:520px;border-radius:26px 26px 0 0;}
     .sheet-wrap.open .sheet{transform:translate(-50%,0);}
   }
+  /* 私信窗口：桌面端在页面正中显示 */
+  @media (min-width:900px){
+    #mailWrap{display:flex;align-items:center;justify-content:center;padding:28px;}
+    #mailWrap .sheet{position:relative;left:auto;right:auto;top:auto;bottom:auto;margin:0;width:520px;max-width:calc(100vw - 56px);
+      border-radius:22px;transform:translateY(14px) scale(.985);opacity:.65;max-height:84vh;
+      box-shadow:0 30px 70px -34px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.05);
+      transition:transform .38s cubic-bezier(.32,.72,0,1),opacity .26s ease;}
+    #mailWrap.open .sheet{transform:translateY(0) scale(1);opacity:1;}
+    #mailWrap .grip{display:none;}
+    html[data-theme="dark"] #mailWrap .sheet{box-shadow:0 30px 70px -34px #000,0 0 0 1px rgba(255,255,255,.07);}
+  }
+
   @media (max-width:480px){ body{background:var(--bg);} }
   @media (prefers-reduced-motion:reduce){ *{transition-duration:.01ms !important;animation-duration:.01ms !important;} }
 </style>
