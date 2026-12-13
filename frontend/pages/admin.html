@@ -175,6 +175,8 @@
   .mail-to{background:var(--fill);border-radius:12px;padding:11px 14px;font-size:14px;color:var(--text);word-break:break-all;}
   .mail-to b{font-weight:650;}
   .mail-tip{font-size:12px;color:var(--text-3);line-height:1.5;margin:-2px 0 14px;}
+  /* 私信入口只在电脑端后台保留 */
+  @media (max-width:999px){ .mini.mail{display:none;} }
   .cat-row{display:flex;align-items:center;gap:10px;padding:12px 16px;position:relative;}
   .cat-row + .cat-row::before{content:'';position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep);}
   .cat-name{flex:1;font-size:15.5px;letter-spacing:-.2px;border:0;background:transparent;color:var(--text);font-family:inherit;padding:4px 0;outline:0;min-width:0;}
