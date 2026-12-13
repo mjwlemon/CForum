@@ -875,6 +875,9 @@ export default {
 					 ctx.waitUntil(Promise.all(deletionPromises).catch(err => console.error('Failed to delete user images', err)));
 				}
 
+				// 1.5 Detach reply chains that point at comments we are about to delete
+				await env.cforum_db.prepare('UPDATE comments SET parent_id = NULL WHERE parent_id IN (SELECT id FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?) OR author_id = ?)').bind(user_id, user_id).run();
+
 				// 2. Delete likes/comments ON user's posts (Cascade manually)
 				await env.cforum_db.prepare('DELETE FROM likes WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?)').bind(user_id).run();
 				await env.cforum_db.prepare('DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?)').bind(user_id).run();
@@ -883,6 +886,9 @@ export default {
 				await env.cforum_db.prepare('DELETE FROM likes WHERE user_id = ?').bind(user_id).run();
 				await env.cforum_db.prepare('DELETE FROM comments WHERE author_id = ?').bind(user_id).run();
 				
+				// 3.5 Kill login sessions (FK -> users, otherwise the delete below fails)
+				await env.cforum_db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user_id).run();
+
 				// 4. Delete posts and user
 				await env.cforum_db.prepare('DELETE FROM posts WHERE author_id = ?').bind(user_id).run();
 				await env.cforum_db.prepare('DELETE FROM users WHERE id = ?').bind(user_id).run();
@@ -1409,6 +1415,9 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 					ctx.waitUntil(Promise.all(deletionPromises).catch(err => console.error('Failed to delete user images', err)));
 				}
 
+				// 0.5 Detach reply chains that point at comments we are about to delete
+				await env.cforum_db.prepare('UPDATE comments SET parent_id = NULL WHERE parent_id IN (SELECT id FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?) OR author_id = ?)').bind(id, id).run();
+
 				// 1. Delete likes and comments ON the user's posts (to avoid orphans)
 				await env.cforum_db.prepare('DELETE FROM likes WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?)').bind(id).run();
 				await env.cforum_db.prepare('DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_id = ?)').bind(id).run();
@@ -1419,6 +1428,9 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 
 				// 3. Delete the user's posts
 				await env.cforum_db.prepare('DELETE FROM posts WHERE author_id = ?').bind(id).run();
+
+				// 3.5 Kill login sessions (FK -> users, otherwise the delete below fails)
+				await env.cforum_db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id).run();
 
 				// 4. Finally, delete the user
 				const userToDelete = await env.cforum_db.prepare('SELECT email, username FROM users WHERE id = ?').bind(id).first();
