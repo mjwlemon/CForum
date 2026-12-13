@@ -1861,10 +1861,25 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
                     env.cforum_db.prepare(countQuery).bind(...countParams).first()
                 ]);
 
+				const authHeaderL = request.headers.get('Authorization');
+				const bearerL = (authHeaderL && authHeaderL.startsWith('Bearer ')) ? authHeaderL.slice(7).trim() : '';
+				let viewerOk = false;
+				if (bearerL) {
+					try {
+						const vd = await security.verifyDetailed(bearerL);
+						viewerOk = !!vd.ok;
+					} catch (e2) { viewerOk = false; }
+				}
+				const rowsL = (postsResult.results || []) as any[];
+				const outPosts = viewerOk ? rowsL : rowsL.map((p: any) => ({
+					...p,
+					content: String(p.content || '').slice(0, 140),
+					locked: true
+				}));
 				return jsonResponse({
-                    posts: postsResult.results,
-                    total: countResult ? countResult.total : 0
-                });
+					posts: outPosts,
+					total: countResult ? countResult.total : 0
+				});
 			} catch (e) {
 				return handleError(e);
 			}
@@ -1874,6 +1889,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		if (url.pathname.match(/^\/api\/posts\/\d+$/) && method === 'GET') {
 			const postId = url.pathname.split('/')[3];
 			try {
+				await authenticate(request); // 帖子详情需登录后查看
 				const post = await env.cforum_db.prepare(
 					`SELECT 
                         posts.*, 
@@ -2034,6 +2050,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		if (url.pathname.match(/^\/api\/posts\/\d+\/comments$/) && method === 'GET') {
 			const postId = url.pathname.split('/')[3];
 			try {
+				await authenticate(request); // 评论需登录后查看
 				const { results } = await env.cforum_db.prepare(
 					`SELECT comments.*, users.username, users.avatar_url, users.role 
                      FROM comments 

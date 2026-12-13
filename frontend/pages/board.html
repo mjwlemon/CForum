@@ -560,7 +560,12 @@
   function clearAuth(){ try{ localStorage.removeItem('token'); localStorage.removeItem('user'); }catch(e){} }
   function needLogin(msg){
     toast(msg || '请先登录');
-    setTimeout(function(){ location.href = '/login?next=' + encodeURIComponent(location.pathname + location.hash); }, 800);
+    setTimeout(function(){ location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash); }, 800);
+  }
+  function goRegister(msg){
+    if(msg) toast(msg);
+    var next = encodeURIComponent(location.pathname + location.search + location.hash);
+    setTimeout(function(){ location.href = '/register?next=' + next; }, 600);
   }
 
   /* ===== 请求 ===== */
@@ -1187,6 +1192,10 @@
       paint(viewPost(id));
       setNav(true, '帖子', '#/', '<button class="nav-btn" data-act="openSheet" aria-label="配色">'+ico('palette',20)+'</button>');
     }catch(e){
+      if(e && (e.auth || e.status === 401)){
+        goRegister('登录后才能查看帖子内容');
+        return;
+      }
       paint('<div class="empty"><b>打不开这个帖子</b>'+esc(e.message||'可能已被删除')+'</div>');
       return;
     }

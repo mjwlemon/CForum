@@ -55,7 +55,12 @@ export function LoginPage() {
 
 			setUser(data.user);
 			setToken(data.token);
-			window.location.href = '/';
+			let nextUrl = '/';
+			try {
+				const nx = new URLSearchParams(window.location.search).get('next');
+				if (nx && nx.charAt(0) === '/') nextUrl = nx;
+			} catch (_e) { /* ignore */ }
+			window.location.href = nextUrl;
 		} catch (err: any) {
 			setError(String(err?.message || err));
 		} finally {

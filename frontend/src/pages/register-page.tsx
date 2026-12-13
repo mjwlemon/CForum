@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useConfig } from '@/hooks/use-config';
 import { getSecurityHeaders } from '@/lib/api';
+import { setToken, setUser } from '@/lib/auth';
 
 export function RegisterPage() {
 	const { config } = useConfig();
@@ -49,6 +50,19 @@ export function RegisterPage() {
 				setTurnstileToken('');
 				setTurnstileResetKey((v) => v + 1);
 				throw new Error(data?.error || '注册失败');
+			}
+			// 后端注册时已签发会话，直接落盘并回跳目标页
+			if (data?.token && data?.user) {
+				setToken(data.token);
+				setUser(data.user);
+				setSuccess('注册成功，正在进入论坛…');
+				let nextUrl = '/';
+				try {
+					const nx = new URLSearchParams(window.location.search).get('next');
+					if (nx && nx.charAt(0) === '/') nextUrl = nx;
+				} catch (_e) { /* ignore */ }
+				window.location.replace(nextUrl);
+				return;
 			}
 			setSuccess('注册成功，请直接登录。');
 			setEmail('');

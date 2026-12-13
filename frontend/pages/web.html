@@ -1432,7 +1432,15 @@
       return api('/api/posts/' + id + '/comments').catch(function(){ return []; });
     }).then(function(cs){
       LIVE.comments = Array.isArray(cs) ? cs : ((cs && cs.comments) || []);
-    }).catch(function(e){ LIVE.err = e.message; })
+    }).catch(function(e){
+      if(e && (e.auth || e.status === 401)){
+        var nx = encodeURIComponent(location.pathname + location.search + location.hash);
+        try{ toast('登录后才能查看帖子内容'); }catch(e2){}
+        setTimeout(function(){ location.href = '/register?next=' + nx; }, 600);
+        return;
+      }
+      LIVE.err = e.message;
+    })
       .then(function(){ render(); });
   }
 
