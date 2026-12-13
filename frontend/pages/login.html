@@ -254,6 +254,23 @@
     API = "https://wtwoplt.dpdns.org";
   }
 
+  function nextDest(def){
+    try{
+      var n = new URLSearchParams(location.search).get('next') || '';
+      if(n.charAt(0) === '/' && n.charAt(1) !== '/' && n.length > 1) return n;
+    }catch(e){}
+    return def;
+  }
+  (function carryNext(){
+    try{
+      var n = new URLSearchParams(location.search).get('next') || '';
+      if(!(n.charAt(0) === '/' && n.charAt(1) !== '/' && n.length > 1)) return;
+      var q = '?next=' + encodeURIComponent(n);
+      var as = document.querySelectorAll('a[href="/login"],a[href="/register"]');
+      for(var i=0;i<as.length;i++) as[i].setAttribute('href', as[i].getAttribute('href') + q);
+    }catch(e){}
+  })();
+
   var PRESETS = ["#0A84FF","#FF375F","#FF9F0A","#34C759","#30B0C7","#BF5AF2","#FF6482","#8E8E93"];
   var LS = "cforum-m";
   var S = { accent: "#0A84FF", theme: "light" };
@@ -478,7 +495,7 @@
         localStorage.setItem('user', JSON.stringify(data.user || null));
       }catch(err){}
       btn.textContent = '登录成功，正在进入…';
-      location.href = '/';
+      location.href = nextDest('/');
     }).catch(function(){
       showAlert('网络异常，请检查连接后重试');
       resetTurnstile();
