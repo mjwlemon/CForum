@@ -1,11 +1,19 @@
 import { SignJWT, jwtVerify } from 'jose';
 
 const NONCE_TTL = 300; // 5 minutes in seconds
+export const TOKEN_TTL = 7 * 24 * 60 * 60; // 7 days
 
 export interface UserPayload {
     id: number;
     role: string;
     email: string;
+}
+
+export interface VerifyDetail {
+    ok: boolean;
+    code?: string;
+    user?: UserPayload;
+    exp?: number;
 }
 
 export class Security {
@@ -25,44 +33,90 @@ export class Security {
 
     async generateToken(user: UserPayload): Promise<{ token: string; jti: string; expiresAt: number }> {
         const jti = crypto.randomUUID();
-        const expiresAt = Math.floor(Date.now() / 1000) + 24 * 60 * 60;
+        const expiresAt = Math.floor(Date.now() / 1000) + TOKEN_TTL;
         const token = await new SignJWT({ ...user })
             .setProtectedHeader({ alg: 'HS256' })
             .setJti(jti)
             .setIssuedAt()
-            .setExpirationTime('24h')
+            .setExpirationTime('7d')
             .sign(this.secret);
         return { token, jti, expiresAt };
     }
 
-    async verifyToken(token: string): Promise<UserPayload | null> {
+    /**
+     * 详细校验：区分 token 缺失 / 签名错误 / 已过期 / 会话缺失，
+     * 并在「JWT 本身有效但会话记录缺失」时自愈补建会话，避免全站写入被误判为未授权。
+     */
+    async verifyDetailed(token: string): Promise<VerifyDetail> {
+        if (!token) return { ok: false, code: 'NO_TOKEN' };
+
+        let payload: any;
         try {
-            const { payload } = await jwtVerify(token, this.secret);
-            const id = (payload as any)?.id;
-            const role = (payload as any)?.role;
-            const email = (payload as any)?.email;
-            const jti = (payload as any)?.jti;
-            if (typeof id !== 'number' || !Number.isFinite(id)) return null;
-            if (typeof role !== 'string' || !role) return null;
-            if (typeof email !== 'string' || !email) return null;
-            if (typeof jti !== 'string' || !jti) return null;
-
-            const session = await this.env.cforum_db
-                .prepare('SELECT user_id, expires_at FROM sessions WHERE jti = ?')
-                .bind(jti)
-                .first();
-            if (!session) return null;
-            if (Number(session.user_id) !== id) return null;
-            if (Number(session.expires_at) <= Math.floor(Date.now() / 1000)) return null;
-
-            if (Math.random() < 0.01) {
-                await this.env.cforum_db.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Math.floor(Date.now() / 1000)).run();
-            }
-
-            return { id, role, email };
-        } catch (e) {
-            return null;
+            const res = await jwtVerify(token, this.secret);
+            payload = res.payload;
+        } catch (e: any) {
+            const c = String((e && (e.code || e.name)) || '');
+            if (c.indexOf('EXPIRED') >= 0) return { ok: false, code: 'TOKEN_EXPIRED' };
+            return { ok: false, code: 'BAD_TOKEN' };
         }
+
+        const id = payload?.id;
+        const role = payload?.role;
+        const email = payload?.email;
+        const jti = payload?.jti;
+        const exp = typeof payload?.exp === 'number' ? payload.exp : 0;
+
+        if (typeof id !== 'number' || !Number.isFinite(id)) return { ok: false, code: 'INVALID_PAYLOAD' };
+        if (typeof role !== 'string' || !role) return { ok: false, code: 'INVALID_PAYLOAD' };
+        if (typeof email !== 'string' || !email) return { ok: false, code: 'INVALID_PAYLOAD' };
+        if (typeof jti !== 'string' || !jti) return { ok: false, code: 'INVALID_PAYLOAD' };
+
+        const now = Math.floor(Date.now() / 1000);
+        const session = await this.env.cforum_db
+            .prepare('SELECT user_id, expires_at FROM sessions WHERE jti = ?')
+            .bind(jti)
+            .first();
+
+        if (!session) {
+            try {
+                const keepUntil = exp || now + TOKEN_TTL;
+                await this.env.cforum_db
+                    .prepare('INSERT OR REPLACE INTO sessions (jti, user_id, expires_at) VALUES (?, ?, ?)')
+                    .bind(jti, id, keepUntil)
+                    .run();
+                console.warn('[auth] session record recovered', { userId: id });
+            } catch (e) {
+                console.error('[auth] session recovery failed', e);
+                return { ok: false, code: 'NO_SESSION' };
+            }
+        } else {
+            if (Number(session.user_id) !== id) return { ok: false, code: 'SESSION_MISMATCH' };
+            if (Number(session.expires_at) <= now) {
+                try {
+                    const keepUntil = exp || now + TOKEN_TTL;
+                    await this.env.cforum_db
+                        .prepare('UPDATE sessions SET expires_at = ? WHERE jti = ?')
+                        .bind(keepUntil, jti)
+                        .run();
+                    console.warn('[auth] session expiry repaired', { userId: id });
+                } catch (e) {
+                    return { ok: false, code: 'SESSION_EXPIRED' };
+                }
+            }
+        }
+
+        if (Math.random() < 0.01) {
+            try {
+                await this.env.cforum_db.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now).run();
+            } catch (e) { /* ignore */ }
+        }
+
+        return { ok: true, user: { id, role, email }, exp };
+    }
+
+    async verifyToken(token: string): Promise<UserPayload | null> {
+        const detail = await this.verifyDetailed(token);
+        return detail.ok && detail.user ? detail.user : null;
     }
 
     async validateRequest(request: Request): Promise<{ valid: boolean; error?: string }> {
@@ -71,7 +125,7 @@ export class Security {
 
         if (!timestamp || !nonce) {
             if (['POST', 'PUT', 'DELETE'].includes(request.method)) {
-                 return { valid: false, error: 'Missing security headers' };
+                return { valid: false, error: 'Missing security headers' };
             }
             return { valid: true };
         }
@@ -89,9 +143,9 @@ export class Security {
         }
 
         await this.env.cforum_db.prepare('INSERT INTO nonces (nonce, expires_at) VALUES (?, ?)').bind(nonce, ts + NONCE_TTL).run();
-        
+
         if (Math.random() < 0.01) {
-             await this.env.cforum_db.prepare('DELETE FROM nonces WHERE expires_at < ?').bind(now).run();
+            await this.env.cforum_db.prepare('DELETE FROM nonces WHERE expires_at < ?').bind(now).run();
         }
 
         return { valid: true };

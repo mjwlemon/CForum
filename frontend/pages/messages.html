@@ -538,14 +538,32 @@
   }
 
   /* ===== 会话 ===== */
-  function token(){ try{ return localStorage.getItem('token')||''; }catch(e){ return ''; } }
+  function jwtExp(t){
+    try{
+      var p = String(t||'').split('.')[1]; if(!p) return 0;
+      p = p.replace(/-/g,'+').replace(/_/g,'/'); while(p.length % 4) p += '=';
+      var o = JSON.parse(decodeURIComponent(escape(atob(p))));
+      return (o && o.exp) ? Number(o.exp) * 1000 : 0;
+    }catch(e){ return 0; }
+  }
+  function token(){
+    var t = ''; try{ t = localStorage.getItem('token') || ''; }catch(e){ return ''; }
+    if(!t) return '';
+    var ex = jwtExp(t);
+    if(ex && ex <= Date.now() + 60000){ try{ clearAuth(); }catch(e2){} return ''; }
+    return t;
+  }
+  function tokenLeft(){
+    var t = ''; try{ t = localStorage.getItem('token') || ''; }catch(e){}
+    var ex = jwtExp(t); return ex ? Math.max(0, Math.round((ex - Date.now())/1000)) : 0;
+  }
   function currentUser(){
     try{ return JSON.parse(localStorage.getItem('user')||'null'); }catch(e){ return null; }
   }
   function clearAuth(){ try{ localStorage.removeItem('token'); localStorage.removeItem('user'); }catch(e){} }
-  function needLogin(){
-    toast('请先登录');
-    setTimeout(function(){ location.href = '/login?next=' + encodeURIComponent(location.pathname + location.hash); }, 500);
+  function needLogin(msg){
+    toast(msg || '请先登录');
+    setTimeout(function(){ location.href = '/login?next=' + encodeURIComponent(location.pathname + location.hash); }, 800);
   }
 
   /* ===== 请求 ===== */
@@ -565,16 +583,20 @@
       headers: h,
       body: opt.body ? JSON.stringify(opt.body) : undefined
     }).then(function(r){
-      if(r.status === 401){
-        clearAuth();
-        var e1 = new Error('请先登录'); e1.auth = true; throw e1;
-      }
       return r.text().then(function(raw){
         var data = null;
         if(raw){ try{ data = JSON.parse(raw); }catch(e){ data = null; } }
+        if(r.status === 401){
+          var code = (data && data.code) || '';
+          clearAuth();
+          var e1 = new Error(code === 'TOKEN_EXPIRED' ? '登录已过期，请重新登录' : '登录状态已失效，请重新登录');
+          e1.auth = true; e1.code = code;
+          throw e1;
+        }
         if(!r.ok){
           var e2 = new Error((data && (data.error || data.message)) || ('请求失败（' + r.status + '）'));
           e2.status = r.status;
+          e2.code = (data && data.code) || '';
           throw e2;
         }
         return data;
@@ -951,6 +973,10 @@
           var d = null;
           try{ d = JSON.parse(xhr.responseText || '{}'); }catch(e){}
           if(xhr.status >= 200 && xhr.status < 300 && d && d.url){ resolve({ data:d, raw:f }); }
+          else if(xhr.status === 401){
+            clearAuth();
+            reject(new Error('登录已过期，请重新登录后再上传'));
+          }
           else reject(new Error((d && d.error) || ('上传失败（' + xhr.status + '）')));
         };
         xhr.onerror = function(){ reject(new Error('网络错误，上传中断')); };
@@ -978,7 +1004,8 @@
 
   function handleFiles(list){
     if(!list || !list.length) return;
-    if(!token()){ needLogin(); return; }
+    var hadTk = false; try{ hadTk = !!localStorage.getItem('token'); }catch(e0){}
+    if(!token()){ needLogin(hadTk ? '登录已过期，请重新登录' : '请先登录'); return; }
     if(UP.busy){ toast('上一批还在上传，稍等一下'); return; }
     UP.busy = true;
     var files = [];
@@ -1414,7 +1441,8 @@
     if(act === 'back'){ location.hash = val || '#/'; return; }
 
     if(act === 'pickFile'){
-      if(!token()){ needLogin(); return; }
+      var hadTk0 = false; try{ hadTk0 = !!localStorage.getItem('token'); }catch(e0){}
+      if(!token()){ needLogin(hadTk0 ? '登录已过期，请重新登录' : '请先登录'); return; }
       var fi = document.getElementById('fileInput');
       if(fi) fi.click();
       return;
@@ -1788,6 +1816,7 @@
     }catch(e){}
   })();
 
+  token();
   applyTheme();
   syncAvatar();
 

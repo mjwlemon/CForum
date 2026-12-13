@@ -1178,8 +1178,30 @@
     ? 'https://wtwoplt.dpdns.org' : '';
   var TOKEN = '';
   var ME = null;
-  try{ TOKEN = localStorage.getItem('token') || ''; }catch(e){}
-  try{ ME = JSON.parse(localStorage.getItem('user') || 'null'); }catch(e){}
+  function jwtExp(t){
+    try{
+      var p = String(t||'').split('.')[1]; if(!p) return 0;
+      p = p.replace(/-/g,'+').replace(/_/g,'/'); while(p.length % 4) p += '=';
+      var o = JSON.parse(decodeURIComponent(escape(atob(p))));
+      return (o && o.exp) ? Number(o.exp) * 1000 : 0;
+    }catch(e){ return 0; }
+  }
+  function clearAuth(){
+    try{ localStorage.removeItem('token'); localStorage.removeItem('user'); }catch(e){}
+    TOKEN = ''; ME = null;
+  }
+  function token(){
+    var t = ''; try{ t = localStorage.getItem('token') || ''; }catch(e){ return ''; }
+    if(!t) return '';
+    var ex = jwtExp(t);
+    if(ex && ex <= Date.now() + 60000){ clearAuth(); return ''; }
+    return t;
+  }
+  function syncAuth(){
+    TOKEN = token();
+    try{ ME = TOKEN ? JSON.parse(localStorage.getItem('user') || 'null') : null; }catch(e){ ME = null; }
+  }
+  syncAuth();
 
   var LIVE = { posts:[], total:0, cats:[], msgs:[], post:null, comments:[], boardPosts:[], boardTotal:0, sort:'time', q:'', loading:false, err:null };
 
@@ -1189,6 +1211,7 @@
   }
   function api(path, opt){
     opt = opt || {};
+    syncAuth();
     var h = { 'X-Timestamp': String(Math.floor(Date.now()/1000)), 'X-Nonce': uuid() };
     if(TOKEN) h['Authorization'] = 'Bearer ' + TOKEN;
     var init = { method: opt.method || 'GET', headers: h };
@@ -1199,7 +1222,13 @@
     return fetch(API_BASE + path, init).then(function(res){
       return res.text().then(function(t){
         var d = {}; try{ d = t ? JSON.parse(t) : {}; }catch(e){}
-        if(res.status === 401){ if(opt.silent !== true){ /* 保持浏览 */ } }
+        if(res.status === 401){
+          clearAuth();
+          if(opt.silent === true) return {};
+          var e1 = new Error((d && d.code === 'TOKEN_EXPIRED') ? '登录已过期，请重新登录' : '登录状态已失效，请重新登录');
+          e1.auth = true; e1.code = (d && d.code) || '';
+          throw e1;
+        }
         if(!res.ok) throw new Error((d && (d.error || d.message)) || ('请求失败 (' + res.status + ')'));
         return d;
       });
@@ -1537,6 +1566,7 @@
         fd.append('type', 'post');
         var xhr = new XMLHttpRequest();
         xhr.open('POST', API_BASE + '/api/upload');
+        syncAuth();
         xhr.setRequestHeader('Authorization', 'Bearer ' + TOKEN);
         xhr.setRequestHeader('X-Timestamp', String(Math.floor(Date.now()/1000)));
         xhr.setRequestHeader('X-Nonce', (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -1547,6 +1577,11 @@
           var d = null;
           try{ d = JSON.parse(xhr.responseText || '{}'); }catch(e){}
           if(xhr.status >= 200 && xhr.status < 300 && d && d.url){ resolve({ data:d, raw:f }); }
+          else if(xhr.status === 401){
+            clearAuth();
+            try{ toast('登录已过期，请重新登录后再上传'); }catch(e2){}
+            reject(new Error('登录已过期，请重新登录后再上传'));
+          }
           else reject(new Error((d && d.error) || ('上传失败（' + xhr.status + '）')));
         };
         xhr.onerror = function(){ reject(new Error('网络错误，上传中断')); };
@@ -1574,7 +1609,9 @@
 
   function handleFiles(list){
     if(!list || !list.length) return;
-    if(!TOKEN){ toast('请先登录'); return; }
+    var hadTk = false; try{ hadTk = !!localStorage.getItem('token'); }catch(e0){}
+    syncAuth();
+    if(!TOKEN){ toast(hadTk ? '登录已过期，请重新登录后再上传' : '请先登录'); return; }
     if(UP.busy){ toast('上一批还在上传，稍等一下'); return; }
     UP.busy = true;
     var files = [];
@@ -1892,7 +1929,9 @@
     var act = el.getAttribute('data-act'), val = el.getAttribute('data-val');
 
     if(act === 'pickFile'){
-      if(!TOKEN){ toast('请先登录'); return; }
+      var hadToken = false; try{ hadToken = !!localStorage.getItem('token'); }catch(e0){}
+      syncAuth();
+      if(!TOKEN){ toast(hadToken ? '登录已过期，请重新登录' : '请先登录'); return; }
       var fi = document.getElementById('fileInput');
       if(fi) fi.click();
       return;

@@ -337,26 +337,39 @@ export default {
 		// authentication helper - throws on failure
 		const authenticate = async (req: Request) => {
 			const authHeader = req.headers.get('Authorization');
-			if (!authHeader || !authHeader.startsWith('Bearer ')) {
-				throw new Error('Unauthorized');
+			const bearer = (authHeader && authHeader.startsWith('Bearer ')) ? authHeader.slice(7).trim() : '';
+			const detail = await security.verifyDetailed(bearer);
+			if (!detail.ok || !detail.user) {
+				const err: any = new Error('Unauthorized');
+				err.code = detail.code || 'UNAUTHORIZED';
+				throw err;
 			}
-			const token = authHeader.split(' ')[1];
-			const payload = await security.verifyToken(token);
-			if (!payload) {
-				throw new Error('Unauthorized');
-			}
-			return payload;
+			return detail.user;
 		};
 
 		// Helper to handle errors
 		const handleError = (e: any) => {
 			const errString = String(e);
 			if (errString.includes('Unauthorized') || errString.includes('Invalid Token')) {
-				return jsonResponse({ error: 'Unauthorized' }, 401);
+				return jsonResponse({ error: 'Unauthorized', code: (e && e.code) ? String(e.code) : 'UNAUTHORIZED' }, 401);
 			}
 			return jsonResponse({ error: errString }, 500);
 		};
 
+
+		// GET /api/auth/check - 诊断当前登录态（始终 200，便于前端判断是过期还是别的问题）
+		if (url.pathname === '/api/auth/check' && method === 'GET') {
+			const authHeader = request.headers.get('Authorization');
+			const bearer = (authHeader && authHeader.startsWith('Bearer ')) ? authHeader.slice(7).trim() : '';
+			const detail = await security.verifyDetailed(bearer);
+			return jsonResponse({
+				ok: !!detail.ok,
+				code: detail.ok ? 'OK' : (detail.code || 'UNAUTHORIZED'),
+				user: detail.ok && detail.user ? { id: detail.user.id, email: detail.user.email, role: detail.user.role } : null,
+				exp: detail.exp || 0,
+				server_time: Math.floor(Date.now() / 1000)
+			});
+		}
 
         const publicPaths = [
             '/api/config', '/api/login', '/api/register', '/api/verify', 
