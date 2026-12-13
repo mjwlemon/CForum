@@ -225,6 +225,8 @@
   .d-p{margin:0 0 15px;}
   .d-p:last-child{margin-bottom:0;}
   .d-body a{color:var(--accent);word-break:break-all;}
+  .d-file{display:inline-flex;align-items:center;gap:7px;background:var(--fill);color:var(--accent) !important;font-size:14px;font-weight:650;padding:10px 14px;border-radius:12px;text-decoration:none;word-break:break-all;max-width:100%;}
+  .d-file:active{transform:scale(.98);}
   .d-img{width:100%;border-radius:14px;display:block;background:var(--fill);}
   .d-actions{display:flex;gap:10px;margin:22px 0 10px;}
   .d-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:var(--card);color:var(--text);font-family:inherit;font-size:14px;font-weight:600;padding:13px;border-radius:16px;box-shadow:var(--card-shadow);cursor:pointer;transition:transform .2s,color .2s;}
@@ -516,7 +518,12 @@
       var rest = b.trim();
       if(rest){
         var safe = esc(rest).replace(/\n/g, '<br>');
-        safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer noopener">$1</a>');
+        safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function(m0, label, url){
+          if(/[?&](?:amp;)?download=/.test(url)){
+            return '<a class="d-file" href="' + url + '" data-file="1" rel="noreferrer noopener">' + label + '</a>';
+          }
+          return '<a href="' + url + '" target="_blank" rel="noreferrer noopener">' + label + '</a>';
+        });
         safe = safe.replace(/(^|[\s>])(https?:\/\/[^\s<]+)/g, function(_, pre, u){
           return pre + '<a href="' + u + '" target="_blank" rel="noreferrer noopener">' + u + '</a>';
         });
@@ -1002,6 +1009,21 @@
       setTimeout(function(){ if(!UP.busy) upStat(''); }, 5000);
     });
   }
+
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a.d-file, a[data-file]') : null;
+    if(!a) return;
+    var href = a.getAttribute('href');
+    if(!href) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if(/MicroMessenger/i.test(navigator.userAgent)){
+      toast('微信里不能直接下载，点右上角「在浏览器打开」');
+      return;
+    }
+    toast('开始下载…');
+    window.location.href = href;
+  }, true);
 
   document.addEventListener('change', function(e){
     var t = e.target;

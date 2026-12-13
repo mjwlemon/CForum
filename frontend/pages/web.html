@@ -1250,7 +1250,12 @@
       var rest = b.trim();
       if(rest){
         var safe = esc(rest).replace(/\n/g, '<br>');
-        safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer noopener">$1</a>');
+        safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function(m0, label, url){
+          if(/[?&](?:amp;)?download=/.test(url)){
+            return '<a class="d-file" href="' + url + '" data-file="1" rel="noreferrer noopener">' + label + '</a>';
+          }
+          return '<a href="' + url + '" target="_blank" rel="noreferrer noopener">' + label + '</a>';
+        });
         safe = safe.replace(/(^|[\s>])(https?:\/\/[^\s<]+)/g, function(_, pre, u){
           return pre + '<a href="' + u + '" target="_blank" rel="noreferrer noopener">' + u + '</a>';
         });
@@ -1268,6 +1273,8 @@
     var st = document.createElement('style');
     st.textContent = '.d-p{margin:0 0 14px;line-height:1.78;font-size:15.5px;color:var(--text);word-break:break-word;}' +
       '.d-p a{color:var(--accent);text-decoration:none;}' +
+      '.d-file{display:inline-flex;align-items:center;gap:7px;background:var(--fill);color:var(--accent) !important;font-size:13.5px;font-weight:650;padding:9px 13px;border-radius:11px;text-decoration:none;word-break:break-all;max-width:100%;transition:background .18s;}' +
+      '.d-file:hover{background:var(--card);}' +
       '.d-img{max-width:100%;display:block;border-radius:16px;margin:8px 0;box-shadow:0 10px 26px -16px rgba(0,0,0,.35);}' +
       '@media (max-width:640px){.d-img{border-radius:14px;}}';
     document.head.appendChild(st);
