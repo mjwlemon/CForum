@@ -1194,7 +1194,7 @@
     var t = ''; try{ t = localStorage.getItem('token') || ''; }catch(e){ return ''; }
     if(!t) return '';
     var ex = jwtExp(t);
-    if(ex && ex <= Date.now() + 60000){ clearAuth(); return ''; }
+    if(ex && ex <= Date.now() + 60000){ clearAuth(); window.__AUTH_EXPIRED = true; return ''; }
     return t;
   }
   function syncAuth(){
@@ -1578,9 +1578,11 @@
           try{ d = JSON.parse(xhr.responseText || '{}'); }catch(e){}
           if(xhr.status >= 200 && xhr.status < 300 && d && d.url){ resolve({ data:d, raw:f }); }
           else if(xhr.status === 401){
+            var c401 = (d && d.code) || '';
             clearAuth();
-            try{ toast('登录已过期，请重新登录后再上传'); }catch(e2){}
-            reject(new Error('登录已过期，请重新登录后再上传'));
+            var msg401 = (c401 === 'TOKEN_EXPIRED') ? '登录已过期，请重新登录后再上传' : '登录状态已失效，请重新登录后再上传';
+            try{ toast(msg401); }catch(e2){}
+            reject(new Error(msg401));
           }
           else reject(new Error((d && d.error) || ('上传失败（' + xhr.status + '）')));
         };
@@ -1611,7 +1613,7 @@
     if(!list || !list.length) return;
     var hadTk = false; try{ hadTk = !!localStorage.getItem('token'); }catch(e0){}
     syncAuth();
-    if(!TOKEN){ toast(hadTk ? '登录已过期，请重新登录后再上传' : '请先登录'); return; }
+    if(!TOKEN){ toast((window.__AUTH_EXPIRED || hadTk) ? '登录已过期，请重新登录后再上传' : '请先登录'); return; }
     if(UP.busy){ toast('上一批还在上传，稍等一下'); return; }
     UP.busy = true;
     var files = [];
@@ -1931,7 +1933,7 @@
     if(act === 'pickFile'){
       var hadToken = false; try{ hadToken = !!localStorage.getItem('token'); }catch(e0){}
       syncAuth();
-      if(!TOKEN){ toast(hadToken ? '登录已过期，请重新登录' : '请先登录'); return; }
+      if(!TOKEN){ toast((window.__AUTH_EXPIRED || hadToken) ? '登录已过期，请重新登录' : '请先登录'); return; }
       var fi = document.getElementById('fileInput');
       if(fi) fi.click();
       return;
