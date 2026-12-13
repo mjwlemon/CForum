@@ -515,12 +515,12 @@
       var b = blocks[i];
       var imgs = [];
       b = b.replace(/!\[[^\]]*\]\(([^)\s]+)\)/g, function(_, u){ imgs.push(u); return ' '; });
-      var rest = b.trim();
+      var rest = b.trim().replace(/\u{1F4CE}\s*(?=\[)/gu, '');
       if(rest){
         var safe = esc(rest).replace(/\n/g, '<br>');
         safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function(m0, label, url){
           if(/[?&](?:amp;)?download=/.test(url)){
-            return '<a class="d-file" href="' + url + '" data-file="1" rel="noreferrer noopener">' + label + '</a>';
+            return '<a class="d-file" href="' + url + '" data-file="1" rel="noreferrer noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19h14"/></svg>' + label + '</a>';
           }
           return '<a href="' + url + '" target="_blank" rel="noreferrer noopener">' + label + '</a>';
         });
