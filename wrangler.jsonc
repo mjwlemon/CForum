@@ -48,6 +48,7 @@
 	 */
 	"vars": {
 		"BASE_URL": "https://wtwoplt.dpdns.org",
+		"TURNSTILE_ENABLED": "false",
 		"SMTP_HOST": "smtp.qq.com",
 		"SMTP_PORT": "465"
 	},

@@ -406,7 +406,8 @@ export default {
 				const dbEnabled = setting ? setting.value === '1' : false;
 				const siteKey = (env as any).TURNSTILE_SITE_KEY || '';
 				const secretKey = (env as any).TURNSTILE_SECRET_KEY || '';
-				const turnstileFullyConfigured = !!(dbEnabled && siteKey && secretKey);
+				const forcedOff = String((env as any).TURNSTILE_ENABLED || '').toLowerCase() === 'false';
+				const turnstileFullyConfigured = !forcedOff && !!(dbEnabled && siteKey && secretKey);
 				
 				return jsonResponse({
 					turnstile_enabled: turnstileFullyConfigured,
@@ -479,7 +480,8 @@ export default {
 			const dbEnabled = setting && setting.value === '1';
 			const siteKey = (env as any).TURNSTILE_SITE_KEY;
 			const secretKey = (env as any).TURNSTILE_SECRET_KEY;
-			const fullyConfigured = dbEnabled && siteKey && secretKey;
+			const forcedOff = String((env as any).TURNSTILE_ENABLED || '').toLowerCase() === 'false';
+			const fullyConfigured = !forcedOff && dbEnabled && siteKey && secretKey;
 			
 			if (fullyConfigured) {
 				const token = reqBody['cf-turnstile-response'];
