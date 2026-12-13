@@ -333,8 +333,16 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     try{ if(crypto && crypto.randomUUID) return crypto.randomUUID(); }catch(e){}
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c){ var r=Math.random()*16|0, v=c==='x'?r:(r&0x3|0x8); return v.toString(16); });
   }
+  function authTok(){
+    var t = '';
+    try{ t = localStorage.getItem('token') || ''; }catch(e){}
+    return t;
+  }
   function secHeaders(){
-    return { 'Content-Type':'application/json', 'X-Timestamp':String(Math.floor(Date.now()/1000)), 'X-Nonce':uuid() };
+    var h = { 'Content-Type':'application/json', 'X-Timestamp':String(Math.floor(Date.now()/1000)), 'X-Nonce':uuid() };
+    var t = authTok();
+    if(t) h['Authorization'] = 'Bearer ' + t;
+    return h;
   }
   var al = document.getElementById('alert');
   function showAlert(msg, ok){ al.textContent = msg; al.className = 'alert show' + (ok?' ok':''); }
@@ -469,13 +477,28 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         avatarUrl = r.data.url;
         document.getElementById('avatarUrl').value = avatarUrl;
         paintAvatar(avatarUrl, user.username);
-        ok('头像已上传，记得点“保存资料”');
+        ok('头像已上传，正在保存…');
+        var nm = (document.getElementById('username').value || '').trim() || user.username || '';
+        return api('/user/profile', {
+          method:'POST', headers: secHeaders(),
+          body: JSON.stringify({ username: nm, avatar_url: avatarUrl, email_notifications: notifyOn })
+        }).then(function(d){
+          if(d && d.user){
+            user = d.user;
+            try{ localStorage.setItem('user', JSON.stringify(d.user)); }catch(e){}
+            paintAvatar(d.user.avatar_url, d.user.username);
+          }
+          ok('头像已更新');
+        });
       })
       .catch(function(e){ showAlert(e.message); })
       .then(function(){ up.disabled = false; up.textContent = '上传'; });
   });
   function secHeaders2(){
-    return { 'X-Timestamp': String(Math.floor(Date.now()/1000)), 'X-Nonce': uuid() };
+    var h = { 'X-Timestamp': String(Math.floor(Date.now()/1000)), 'X-Nonce': uuid() };
+    var t = authTok();
+    if(t) h['Authorization'] = 'Bearer ' + t;
+    return h;
   }
 
   /* 修改邮箱 */
