@@ -1213,6 +1213,46 @@
       .replace(/\s+/g, ' ')
       .trim();
   }
+  function safeSrc(u){
+    u = String(u || '').trim();
+    if(/^https:\/\//i.test(u)) return u;
+    if(/^\/r2\//.test(u)) return u;
+    return '';
+  }
+  function bodyHtml(raw){
+    var t = String(raw == null ? '' : raw);
+    var blocks = t.split(/\n{2,}/);
+    var out = '';
+    for(var i=0;i<blocks.length;i++){
+      var b = blocks[i];
+      var imgs = [];
+      b = b.replace(/!\[[^\]]*\]\(([^)\s]+)\)/g, function(_, u){ imgs.push(u); return ' '; });
+      var rest = b.trim();
+      if(rest){
+        var safe = esc(rest).replace(/\n/g, '<br>');
+        safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer noopener">$1</a>');
+        safe = safe.replace(/(^|[\s>])(https?:\/\/[^\s<]+)/g, function(_, pre, u){
+          return pre + '<a href="' + u + '" target="_blank" rel="noreferrer noopener">' + u + '</a>';
+        });
+        out += '<p class="d-p">' + safe + '</p>';
+      }
+      for(var j=0;j<imgs.length;j++){
+        var src = safeSrc(imgs[j]);
+        if(src) out += '<p class="d-p"><img class="d-img" src="' + esc(src) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></p>';
+      }
+    }
+    return out || '<p class="d-p" style="color:var(--text-3)">（无正文）</p>';
+  }
+
+  (function(){
+    var st = document.createElement('style');
+    st.textContent = '.d-p{margin:0 0 14px;line-height:1.78;font-size:15.5px;color:var(--text);word-break:break-word;}' +
+      '.d-p a{color:var(--accent);text-decoration:none;}' +
+      '.d-img{max-width:100%;display:block;border-radius:16px;margin:8px 0;box-shadow:0 10px 26px -16px rgba(0,0,0,.35);}' +
+      '@media (max-width:640px){.d-img{border-radius:14px;}}';
+    document.head.appendChild(st);
+  })();
+
   function strHash(str){
     var h = 0; str = String(str || '');
     for(var i=0;i<str.length;i++) h = (h*31 + str.charCodeAt(i)) % 360;
@@ -1434,15 +1474,7 @@
     h += '<button class="icon-btn" aria-label="分享" data-act="share">' + ico('ext',17) + '</button>';
     h += '</div>';
 
-    var body = String(p.content || '');
-    var blocks = body.split(/\n{2,}/);
-    var paras = '';
-    for(var i=0;i<blocks.length;i++){
-      var seg = blocks[i].trim();
-      if(!seg) continue;
-      paras += '<p>' + esc(seg).replace(/\n/g, '<br>') + '</p>';
-    }
-    h += '<div class="a-body">' + (paras || '<p>（无正文）</p>') + '</div>';
+    h += '<div class="a-body">' + bodyHtml(p.content) + '</div>';
 
     h += '<div class="a-actions">';
     h += '<button class="a-btn ' + (liked ? 'liked' : '') + '" data-act="like">' + ico('heart',16) + '<span>' + (likeN > 0 ? (liked ? '已赞 ' : '赞 ') + likeN : (liked ? '已赞' : '赞')) + '</span></button>';
