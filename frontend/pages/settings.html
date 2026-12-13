@@ -166,6 +166,25 @@
     .sect-label.danger{padding-left:8px;}
     .stack{padding:0 20px;}
   }
+
+  /* 头像裁剪 */
+  .crop-wrap{position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.48);}
+  .crop-wrap.show{display:flex;}
+  .crop-panel{width:100%;max-width:520px;background:var(--card,#fff);border-radius:22px 22px 0 0;padding:14px 16px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;animation:cropUp .26s cubic-bezier(.22,.9,.3,1);}
+  @keyframes cropUp{from{transform:translateY(18%);opacity:.6}to{transform:none;opacity:1}}
+  .crop-head{display:flex;align-items:center;justify-content:space-between;height:36px;}
+  .crop-title{font-size:15.5px;font-weight:650;color:var(--text);}
+  .crop-head button{font:inherit;font-size:14.5px;background:none;border:0;padding:6px 4px;cursor:pointer;color:var(--accent);}
+  .crop-head .crop-cancel{color:var(--text-2,#8A8A8E);}
+  .crop-stage{position:relative;width:min(76vw,300px);height:min(76vw,300px);margin:14px auto 0;overflow:hidden;background:#0b0b0c;border-radius:16px;touch-action:none;cursor:grab;}
+  .crop-stage:active{cursor:grabbing;}
+  .crop-stage img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);transform-origin:center center;max-width:none;user-select:none;-webkit-user-drag:none;pointer-events:none;}
+  .crop-ring{position:absolute;left:50%;top:50%;width:86%;height:86%;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 9999px rgba(0,0,0,.62),inset 0 0 0 1.5px rgba(255,255,255,.7);pointer-events:none;}
+  .crop-zoom{display:flex;align-items:center;gap:10px;margin:16px 4px 0;}
+  .crop-zoom span{font-size:12px;color:var(--text-2,#8A8A8E);flex:0 0 auto;}
+  .crop-zoom input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:var(--fill,rgba(118,118,128,.2));outline:none;}
+  .crop-zoom input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.28);cursor:pointer;}
+  .crop-tip{margin:10px 4px 0;font-size:12px;color:var(--text-3,#B4B4B8);text-align:center;}
 </style>
     <h1 class="title">设置</h1>
     <p class="subtitle">账号资料、邮箱与安全设置</p>
@@ -267,6 +286,25 @@
   </div>
 </div>
 
+<div class="crop-wrap" id="cropSheet">
+  <div class="crop-panel">
+    <div class="crop-head">
+      <button class="crop-cancel" id="cropCancel" type="button">取消</button>
+      <span class="crop-title">裁剪头像</span>
+      <button id="cropApply" type="button">使用</button>
+    </div>
+    <div class="crop-stage" id="cropStage">
+      <img id="cropImg" alt="">
+      <div class="crop-ring"></div>
+    </div>
+    <div class="crop-zoom">
+      <span>缩小</span>
+      <input type="range" id="cropZoom" min="1" max="3" step="0.01" value="1">
+      <span>放大</span>
+    </div>
+    <p class="crop-tip">拖动图片调整位置，滑块缩放，圆形区域就是最终头像</p>
+  </div>
+</div>
 <script>
   var PRESETS = ["#0A84FF","#FF375F","#FF9F0A","#34C759","#30B0C7","#BF5AF2","#FF6482","#8E8E93"];
   var LS = "cforum-m";
@@ -456,14 +494,141 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     });
   });
 
-  /* 上传头像 */
+  /* 上传头像：先裁剪成圆形再上传 */
   var fileInput = document.getElementById('fileInput');
   document.getElementById('uploadBtn').addEventListener('click', function(){ fileInput.click(); });
   fileInput.addEventListener('change', function(){
     var f = fileInput.files && fileInput.files[0];
     fileInput.value = '';
     if(!f) return;
-    if(f.size > 2*1024*1024){ showAlert('文件过大（最大 2MB）'); return; }
+    if(!/^image\//.test(f.type || '')){ showAlert('请选择图片文件'); return; }
+    if(f.size > 10*1024*1024){ showAlert('图片过大（最大 10MB）'); return; }
+    hideAlert();
+    openCropper(f);
+  });
+
+  /* ---- 圆形裁剪 ---- */
+  var cropSheet = document.getElementById('cropSheet');
+  var cropStage = document.getElementById('cropStage');
+  var cropImg = document.getElementById('cropImg');
+  var cropZoom = document.getElementById('cropZoom');
+  var cropBlobUrl = '';
+  var CROP_RATIO = 0.86;
+  var crop = { iw:0, ih:0, S:0, rc:0, k0:1, k:1, x:0, y:0, ready:false };
+
+  function openCropper(file){
+    if(cropBlobUrl){ try{ URL.revokeObjectURL(cropBlobUrl); }catch(e){} }
+    cropBlobUrl = URL.createObjectURL(file);
+    crop.ready = false;
+    cropImg.onload = function(){
+      crop.S = cropStage.clientWidth || 300;
+      crop.iw = cropImg.naturalWidth || cropImg.width;
+      crop.ih = cropImg.naturalHeight || cropImg.height;
+      crop.rc = crop.S * CROP_RATIO;
+      crop.k0 = Math.max(crop.rc / crop.iw, crop.rc / crop.ih);
+      crop.k = 1; crop.x = 0; crop.y = 0; crop.ready = true;
+      cropZoom.value = '1';
+      applyCrop();
+      cropSheet.className = 'crop-wrap show';
+    };
+    cropImg.onerror = function(){ showAlert('这张图片打不开，换一张试试'); };
+    cropImg.src = cropBlobUrl;
+  }
+
+  function applyCrop(){
+    if(!crop.ready) return;
+    var k = crop.k0 * crop.k;
+    var w = crop.iw * k, h = crop.ih * k;
+    var limX = Math.max(0, (w - crop.rc) / 2);
+    var limY = Math.max(0, (h - crop.rc) / 2);
+    crop.x = Math.min(limX, Math.max(-limX, crop.x));
+    crop.y = Math.min(limY, Math.max(-limY, crop.y));
+    cropImg.style.width = w + 'px';
+    cropImg.style.height = h + 'px';
+    cropImg.style.transform = 'translate(-50%,-50%) translate(' + crop.x + 'px,' + crop.y + 'px)';
+  }
+
+  function closeCropper(){
+    cropSheet.className = 'crop-wrap';
+    crop.ready = false;
+    if(cropBlobUrl){ try{ URL.revokeObjectURL(cropBlobUrl); }catch(e){} cropBlobUrl = ''; }
+  }
+
+  document.getElementById('cropCancel').addEventListener('click', closeCropper);
+  cropSheet.addEventListener('click', function(e){ if(e.target === cropSheet) closeCropper(); });
+
+  cropZoom.addEventListener('input', function(){
+    crop.k = Math.max(1, Math.min(3, parseFloat(cropZoom.value) || 1));
+    applyCrop();
+  });
+
+  cropStage.addEventListener('wheel', function(e){
+    if(!crop.ready) return;
+    e.preventDefault();
+    var next = Math.max(1, Math.min(3, crop.k - e.deltaY * 0.0018));
+    crop.k = next; cropZoom.value = String(next);
+    applyCrop();
+  }, { passive:false });
+
+  (function bindDrag(){
+    var down = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    cropStage.addEventListener('pointerdown', function(e){
+      if(!crop.ready) return;
+      down = true; sx = e.clientX; sy = e.clientY; ox = crop.x; oy = crop.y;
+      try{ cropStage.setPointerCapture(e.pointerId); }catch(err){}
+    });
+    cropStage.addEventListener('pointermove', function(e){
+      if(!down) return;
+      crop.x = ox + (e.clientX - sx);
+      crop.y = oy + (e.clientY - sy);
+      applyCrop();
+    });
+    function up(){ down = false; }
+    cropStage.addEventListener('pointerup', up);
+    cropStage.addEventListener('pointercancel', up);
+    cropStage.addEventListener('pointerleave', up);
+  })();
+
+  function cropToBlob(cb){
+    var OUT = 512;
+    var cv = document.createElement('canvas');
+    cv.width = OUT; cv.height = OUT;
+    var ctx = cv.getContext('2d');
+    if(!ctx){ cb(null); return; }
+    var f = OUT / crop.rc;
+    var k = crop.k0 * crop.k;
+    var w = crop.iw * k * f, h = crop.ih * k * f;
+    var cx = OUT / 2 + crop.x * f, cy = OUT / 2 + crop.y * f;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(OUT / 2, OUT / 2, OUT / 2 - 1, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    try{
+      ctx.drawImage(cropImg, cx - w / 2, cy - h / 2, w, h);
+    }catch(e){ ctx.restore(); cb(null); return; }
+    ctx.restore();
+    cv.toBlob(function(b){ cb(b); }, 'image/png');
+  }
+
+  document.getElementById('cropApply').addEventListener('click', function(){
+    if(!crop.ready) return;
+    var btn = this;
+    btn.disabled = true; btn.textContent = '处理中…';
+    cropToBlob(function(blob){
+      btn.disabled = false; btn.textContent = '使用';
+      if(!blob || blob.size > 2*1024*1024){ showAlert('裁剪失败，换一张试试'); return; }
+      closeCropper();
+      var file = new File([blob], 'avatar.png', { type: 'image/png' });
+      uploadAvatar(file);
+    });
+  });
+
+  function uploadAvatar(f){
+    var avPreviewEl = document.getElementById('avPreview');
+    if(avPreviewEl){
+      try{ avPreviewEl.innerHTML = '<img src="' + URL.createObjectURL(f) + '" alt="">'; }catch(e){}
+    }
     hideAlert();
     var fd = new FormData();
     fd.append('file', f);
@@ -493,7 +658,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       })
       .catch(function(e){ showAlert(e.message); })
       .then(function(){ up.disabled = false; up.textContent = '上传'; });
-  });
+  }
   function secHeaders2(){
     var h = { 'X-Timestamp': String(Math.floor(Date.now()/1000)), 'X-Nonce': uuid() };
     var t = authTok();
@@ -600,5 +765,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   });
 
 </script>
+
 </body>
 </html>
