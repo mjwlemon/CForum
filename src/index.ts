@@ -180,7 +180,7 @@ async function ghGet(url: string): Promise<string | null> {
 }
 
 async function readWtModLatest() {
-	const info: any = { version: '', assetUrl: '', assetName: '', assetSize: 0, commitAt: '', commits: [], source: 'archive' };
+	const info: any = { version: '', assetUrl: '', assetName: '', assetSize: 0, commitAt: '', commits: [], source: 'archive', readme: '' };
 
 	// 1) 优先用 GitHub Release（若上游以后开始发 Release）
 	const relText = await ghGet('https://api.github.com/repos/' + WTMOD_REPO + '/releases/latest');
@@ -200,10 +200,11 @@ async function readWtModLatest() {
 		} catch (e) { /* ignore */ }
 	}
 
-	// 2) README 里的版本号（raw，不消耗 API 配额）
-	if (!info.version) {
-		const readme = await ghGet('https://raw.githubusercontent.com/' + WTMOD_REPO + '/main/README.md');
-		if (readme) {
+	// 2) README（raw，不消耗 API 配额）：版本号 + 快速开始 / 功能列表
+	const readme = await ghGet('https://raw.githubusercontent.com/' + WTMOD_REPO + '/main/README.md');
+	if (readme) {
+		info.readme = readme;
+		if (!info.version) {
 			const m = readme.match(/当前版本[:：]\s*\**\s*([vV]?[0-9][0-9A-Za-z.\-+]*)/);
 			if (m) info.version = m[1];
 		}
@@ -231,30 +232,76 @@ async function readWtModLatest() {
 	return info;
 }
 
-function wtModPostBody(info: any): string {
-	const size = info.assetSize ? '（' + (info.assetSize / 1048576).toFixed(1) + ' MB）' : '';
-	const lines: string[] = [];
-	lines.push('当前版本：' + (info.version || '未知'));
-	lines.push('');
-	lines.push('下载' + size);
-	lines.push(info.assetUrl);
-	lines.push('');
-	lines.push('使用方法');
-	lines.push('1. 下载后解压到任意目录');
-	lines.push('2. 双击 01_OPEN_PROGRAM.cmd');
-	lines.push('3. 浏览器打开 127.0.0.1:8850');
-	lines.push('4. 改完点右上角「保存并安装到游戏」');
-	lines.push('');
-	if (info.commits && info.commits.length) {
-		lines.push('最近提交');
-		for (const c of info.commits.slice(0, 3)) lines.push('- ' + cstTime(c.at) + (c.title ? ' ' + c.title : ''));
-		lines.push('');
+function mdSection(md: string, name: string): string {
+	if (!md) return '';
+	const re = new RegExp('##\\s*' + name + '[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)');
+	const m = md.match(re);
+	return m ? m[1] : '';
+}
+
+function mdBullets(sec: string, max: number): string[] {
+	const out: string[] = [];
+	for (const line of String(sec || '').split('\n')) {
+		const t = line.trim();
+		if (!/^[-*]\s+/.test(t)) continue;
+		let v = t.replace(/^[-*]\s+/, '').replace(/\*\*/g, '').replace(/[。；;]$/, '').trim();
+		if (!v) continue;
+		const c = v.indexOf('：');
+		if (c > 0) {
+			let rest = v.slice(c + 1).trim();
+			rest = rest.replace(/[（(][^）)]*[）)]/g, '').replace(/\s*\/\s*/g, '、').replace(/\s*\+\s*/g, ' + ').replace(/、+/g, '、').replace(/、$/, '').trim();
+			if (rest.length > 34) rest = rest.slice(0, 34) + '…';
+			v = v.slice(0, c) + '：' + rest;
+		}
+		out.push('· ' + v);
+		if (out.length >= max) break;
 	}
-	lines.push('项目主页：https://github.com/' + WTMOD_REPO);
-	lines.push('问题反馈 QQ 群：1137325549');
-	lines.push('');
-	lines.push('本贴由系统自动检查上游更新（每 5 分钟一次），最后检查：' + cstTime(new Date().toISOString()));
-	return lines.join('\n');
+	return out;
+}
+
+function mdSteps(sec: string, max: number): string[] {
+	const out: string[] = [];
+	for (const line of String(sec || '').split('\n')) {
+		const m = line.trim().match(/^\d+[.、]\s*(.+)$/);
+		if (!m) continue;
+		const v = m[1].replace(/\*\*/g, '').replace(/`/g, '').replace(/[。；;]$/, '').trim();
+		if (v) out.push(v);
+		if (out.length >= max) break;
+	}
+	return out;
+}
+
+function wtModPostBody(info: any): string {
+	const md = String(info.readme || '');
+	const blocks: string[] = [];
+
+	blocks.push('WTModTool — 战争雷霆离线版（WOP）网页改模工具\n当前版本：' + (info.version || '未知'));
+
+	let dl = '下载（解压即用）\n' + info.assetUrl;
+	dl += '\n文件：' + (info.assetName || 'main.zip');
+	if (info.assetSize) dl += '（' + (info.assetSize / 1048576).toFixed(1) + ' MB）';
+	blocks.push(dl);
+
+	let steps = mdSteps(mdSection(md, '快速开始'), 4);
+	if (!steps.length) steps = [
+		'解压发布包到任意目录',
+		'双击 01_OPEN_PROGRAM.cmd（或 Program\\start_web.ps1）',
+		'浏览器打开 127.0.0.1:8850',
+		'改完点右上角「保存并安装到游戏」'
+	];
+	let st = '快速上手\n' + steps.map((t: string, i: number) => (i + 1) + '. ' + t).join('\n');
+	if (info.source === 'archive') st += '\n\n解压后是一个 WTModTool-main 文件夹，进去双击 01_OPEN_PROGRAM.cmd 即可。';
+	blocks.push(st);
+
+	const feats = mdBullets(mdSection(md, '主要功能'), 6);
+	if (feats.length) blocks.push('能改什么\n' + feats.join('\n'));
+
+	blocks.push('安全提示\n所有改动先存在内存里，点「保存并安装到游戏」才会写入；装机前自动备份，改坏了在载具页一键还原。只改写离线单机文件，不涉及联机对战。');
+
+	blocks.push('遇到问题\nQQ 群：1137325549（问题反馈）\n项目主页：https://github.com/' + WTMOD_REPO);
+
+	blocks.push('本贴由系统自动检查上游更新（每 5 分钟一次），最后检查：' + cstTime(new Date().toISOString()));
+	return blocks.join('\n\n');
 }
 
 async function syncWtModTool(env: any) {
