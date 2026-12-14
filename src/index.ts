@@ -220,10 +220,35 @@ export default {
 			return new Response(method === 'HEAD' ? null : object.body, { headers });
 		}
 
+		// 分区列迁移（幂等）。注意：posts 表已存在时 ensureSchema 会提前 return，
+		// 所以迁移必须独立于“建表”流程单独执行。
+		const ensureZoneColumns = async () => {
+			for (const stmt of [
+				`ALTER TABLE posts ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`,
+				`ALTER TABLE categories ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`
+			]) {
+				try { await env.cforum_db.prepare(stmt).run(); } catch (e) { /* duplicate column */ }
+			}
+			try {
+				const zoneInit = await env.cforum_db.prepare("SELECT value FROM settings WHERE key = 'zone_init'").first();
+				if (!zoneInit) {
+					// 只在首次初始化时回填，之后由管理员在后台自主调整
+					await env.cforum_db.prepare(
+						`UPDATE categories SET space = 'wt' WHERE space = 'study' AND (name LIKE '%wop%' OR name LIKE '%WOP%' OR name LIKE '%战争%' OR name LIKE '%战雷%' OR name LIKE '%MOD%' OR name LIKE '%mod%' OR name LIKE '%模组%')`
+					).run();
+					await env.cforum_db.prepare(
+						`UPDATE posts SET space = (SELECT c.space FROM categories c WHERE c.id = posts.category_id) WHERE category_id IS NOT NULL AND EXISTS (SELECT 1 FROM categories c WHERE c.id = posts.category_id AND c.space <> posts.space)`
+					).run();
+					await env.cforum_db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('zone_init', '1')").run();
+				}
+			} catch (e) { /* settings 表可能还不存在，建表后还会再调一次 */ }
+		};
+
 		// Ensure the database schema exists before anything else.
 		const ensureSchema = async () => {
 			try {
 				await env.cforum_db.prepare('SELECT 1 FROM posts LIMIT 1').first();
+				await ensureZoneColumns();
 				return;
 			} catch (err: any) {
 				console.warn('Database schema missing, initializing', err);
@@ -323,28 +348,7 @@ export default {
 					console.error('Error running schema statement', e, stmt);
 				}
 			}
-			// 分区迁移：posts / categories 增加 space 列（幂等，重复执行安全）
-			for (const stmt of [
-				`ALTER TABLE posts ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`,
-				`ALTER TABLE categories ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`
-			]) {
-				try { await env.cforum_db.prepare(stmt).run(); } catch (e) { /* duplicate column */ }
-			}
-			try {
-				// 只在首次初始化时回填一次，之后由管理员在后台自主调整（避免每次请求把人工改动覆盖掉）
-				const zoneInit = await env.cforum_db.prepare("SELECT value FROM settings WHERE key = 'zone_init'").first();
-				if (!zoneInit) {
-					// 老数据回填：wop / 战争雷霆 / mod 相关板块归入 wt 区
-					await env.cforum_db.prepare(
-						`UPDATE categories SET space = 'wt' WHERE space = 'study' AND (name LIKE '%wop%' OR name LIKE '%WOP%' OR name LIKE '%战争%' OR name LIKE '%战雷%' OR name LIKE '%MOD%' OR name LIKE '%mod%' OR name LIKE '%模组%')`
-					).run();
-					// 帖子分区跟随所属板块
-					await env.cforum_db.prepare(
-						`UPDATE posts SET space = (SELECT c.space FROM categories c WHERE c.id = posts.category_id) WHERE category_id IS NOT NULL AND EXISTS (SELECT 1 FROM categories c WHERE c.id = posts.category_id AND c.space <> posts.space)`
-					).run();
-					await env.cforum_db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('zone_init', '1')").run();
-				}
-			} catch (e) {}
+			await ensureZoneColumns();
 			// verify posts table exists now
 			try {
 				await env.cforum_db.prepare('SELECT 1 FROM posts LIMIT 1').first();
@@ -1247,18 +1251,6 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			} catch (e) {
 				return handleError(e);
 			}
-		}
-
-		// 临时诊断：ALTER TABLE 在 D1 里的实际行为
-		if (url.pathname === '/api/_diag' && method === 'GET') {
-			const out: any = {};
-			try { out.postsCols = ((await env.cforum_db.prepare('PRAGMA table_info(posts)').all()).results || []).map((c: any) => c.name); } catch (e) { out.postsColsErr = String(e); }
-			try { await env.cforum_db.prepare("ALTER TABLE posts ADD COLUMN space TEXT NOT NULL DEFAULT 'study'").run(); out.alterOk = true; } catch (e) { out.alterErr = String(e); }
-			try { await env.cforum_db.exec("ALTER TABLE posts ADD COLUMN space TEXT NOT NULL DEFAULT 'study'"); out.execOk = true; } catch (e) { out.execErr = String(e); }
-			try { await env.cforum_db.prepare("ALTER TABLE categories ADD COLUMN space TEXT NOT NULL DEFAULT 'study'").run(); out.alterCatOk = true; } catch (e) { out.alterCatErr = String(e); }
-			try { await env.cforum_db.exec("ALTER TABLE categories ADD COLUMN space TEXT NOT NULL DEFAULT 'study'"); out.execCatOk = true; } catch (e) { out.execCatErr = String(e); }
-			try { out.postsColsAfter = ((await env.cforum_db.prepare('PRAGMA table_info(posts)').all()).results || []).map((c: any) => c.name); } catch (e) { out.afterErr = String(e); }
-			return jsonResponse(out);
 		}
 
 		// GET /api/spaces —— 分区列表（含各分区帖子数）
