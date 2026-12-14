@@ -1367,7 +1367,7 @@
       catName: catName,
       title: p.title || '(无标题)',
       excerpt: plainText(p.content).slice(0, 110),
-      author: p.author_name || '匿名',
+      author: p.is_system ? '系统' : (p.author_name || '匿名'),
       avatar: p.author_avatar || '',
       time: ago(p.created_at),
       likes: Number(p.like_count || 0),
@@ -1780,8 +1780,8 @@
     h += '<button class="a-btn" data-act="back" style="margin-bottom:4px;border:0;background:transparent;box-shadow:none;padding:6px 0">' + ico('back',16,2.2) + '<span>返回</span></button>';
     h += '<div><span class="chip"><span>' + esc(catName) + '</span></span></div>';
     h += '<h1 class="a-title"><span>' + esc(p.title || '(无标题)') + '</span></h1>';
-    h += '<div class="a-meta"><div class="avatar" style="width:36px;height:36px;font-size:14px;background:linear-gradient(140deg,hsl(' + b.hue[0] + ' 80% 62%),hsl(' + b.hue[1] + ' 76% 52%))">' + (p.author_avatar ? '<img alt="" src="' + esc(p.author_avatar) + '">' : esc(String(p.author_name || '匿').slice(0,1).toUpperCase())) + '</div>';
-    h += '<div><span class="a-name">' + esc(p.author_name || '匿名') + '</span><span class="a-time">' + ago(p.created_at) + ' · ' + Number(p.view_count || 0) + ' 次浏览</span></div>';
+    h += '<div class="a-meta"><div class="avatar" style="width:36px;height:36px;font-size:14px;background:linear-gradient(140deg,hsl(' + b.hue[0] + ' 80% 62%),hsl(' + b.hue[1] + ' 76% 52%))">' + (p.author_avatar ? '<img alt="" src="' + esc(p.author_avatar) + '">' : esc(p.is_system ? '系' : String(p.author_name || '匿').slice(0,1).toUpperCase())) + '</div>';
+    h += '<div><span class="a-name">' + esc(p.is_system ? '系统' : (p.author_name || '匿名')) + '</span><span class="a-time">' + ago(p.created_at) + ' · ' + Number(p.view_count || 0) + ' 次浏览</span></div>';
     h += '<div class="spacer" style="flex:1"></div>';
     if(isAdmin()) h += '<button class="btn-ghost" data-act="apOpen" style="height:32px;padding:0 13px;font-size:12.5px;font-weight:650"><span>管理</span></button>';
     h += '<button class="icon-btn" aria-label="分享" data-act="share">' + ico('ext',17) + '</button>';

@@ -726,7 +726,7 @@
       h += '<div class="post-meta">';
       if(p.author_avatar) h += '<span class="avatar" style="'+avStyle(p.author_name)+'"><img alt="" src="'+esc(p.author_avatar)+'"></span>';
       else h += '<span class="avatar" style="'+avStyle(p.author_name)+'">'+esc(initials(p.author_name))+'</span>';
-      h += '<span>'+esc(p.author_name||'匿名')+'</span><span class="dot">·</span><span>'+ago(p.created_at)+'</span>';
+      h += '<span>'+esc(p.is_system?'系统':(p.author_name||'匿名'))+'</span><span class="dot">·</span><span>'+ago(p.created_at)+'</span>';
       h += '<span class="spacer"></span>';
       h += '<span class="stat">'+ico('heart',14)+num(p.like_count)+'</span>';
       h += '<span class="stat" style="margin-left:2px">'+ico('bubble',14)+num(p.comment_count)+'</span>';
@@ -827,7 +827,7 @@
       if(ex2) h += '<p class="post-ex">'+esc(ex2)+'</p>';
       h += '<div class="post-meta">';
       h += '<span class="avatar" style="'+avStyle(p.author_name)+'">'+esc(initials(p.author_name))+'</span>';
-      h += '<span>'+esc(p.author_name||'匿名')+'</span><span class="dot">·</span><span>'+ago(p.created_at)+'</span>';
+      h += '<span>'+esc(p.is_system?'系统':(p.author_name||'匿名'))+'</span><span class="dot">·</span><span>'+ago(p.created_at)+'</span>';
       h += '<span class="spacer"></span>';
       h += '<span class="stat">'+ico('heart',14)+num(p.like_count)+'</span>';
       h += '<span class="stat" style="margin-left:2px">'+ico('bubble',14)+num(p.comment_count)+'</span>';
@@ -880,7 +880,7 @@
     h += '<div class="d-author">';
     if(p.author_avatar) h += '<div class="avatar" style="'+avStyle(p.author_name)+'"><img alt="" src="'+esc(p.author_avatar)+'"></div>';
     else h += '<div class="avatar" style="'+avStyle(p.author_name)+'">'+esc(initials(p.author_name))+'</div>';
-    h += '<div><span class="d-name">'+esc(p.author_name||'匿名')+'</span>';
+    h += '<div><span class="d-name">'+esc(p.is_system?'系统':(p.author_name||'匿名'))+'</span>';
     h += '<span class="d-time">'+ago(p.created_at)+' · '+(p.view_count||0)+' 次浏览</span></div></div>';
     h += '<div class="d-body">'+paras+'</div>';
     h += '<div class="d-actions">';
