@@ -1249,6 +1249,18 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			}
 		}
 
+		// 临时诊断：ALTER TABLE 在 D1 里的实际行为
+		if (url.pathname === '/api/_diag' && method === 'GET') {
+			const out: any = {};
+			try { out.postsCols = ((await env.cforum_db.prepare('PRAGMA table_info(posts)').all()).results || []).map((c: any) => c.name); } catch (e) { out.postsColsErr = String(e); }
+			try { await env.cforum_db.prepare("ALTER TABLE posts ADD COLUMN space TEXT NOT NULL DEFAULT 'study'").run(); out.alterOk = true; } catch (e) { out.alterErr = String(e); }
+			try { await env.cforum_db.exec("ALTER TABLE posts ADD COLUMN space TEXT NOT NULL DEFAULT 'study'"); out.execOk = true; } catch (e) { out.execErr = String(e); }
+			try { await env.cforum_db.prepare("ALTER TABLE categories ADD COLUMN space TEXT NOT NULL DEFAULT 'study'").run(); out.alterCatOk = true; } catch (e) { out.alterCatErr = String(e); }
+			try { await env.cforum_db.exec("ALTER TABLE categories ADD COLUMN space TEXT NOT NULL DEFAULT 'study'"); out.execCatOk = true; } catch (e) { out.execCatErr = String(e); }
+			try { out.postsColsAfter = ((await env.cforum_db.prepare('PRAGMA table_info(posts)').all()).results || []).map((c: any) => c.name); } catch (e) { out.afterErr = String(e); }
+			return jsonResponse(out);
+		}
+
 		// GET /api/spaces —— 分区列表（含各分区帖子数）
 		if (url.pathname === '/api/spaces' && method === 'GET') {
 			try {
