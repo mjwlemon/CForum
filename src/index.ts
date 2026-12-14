@@ -232,11 +232,12 @@ async function readWtModLatest() {
 }
 
 function wtModPostBody(info: any): string {
-	const size = info.assetSize ? ' · ' + (info.assetSize / 1048576).toFixed(1) + ' MB' : '';
+	const size = info.assetSize ? '（' + (info.assetSize / 1048576).toFixed(1) + ' MB）' : '';
 	const lines: string[] = [];
-	lines.push('**当前版本：' + (info.version || '未知') + '**');
+	lines.push('当前版本：' + (info.version || '未知'));
 	lines.push('');
-	lines.push('下载：[' + info.assetName + '](' + info.assetUrl + ')' + size);
+	lines.push('下载' + size);
+	lines.push(info.assetUrl);
 	lines.push('');
 	lines.push('使用方法');
 	lines.push('1. 下载后解压到任意目录');
@@ -246,12 +247,13 @@ function wtModPostBody(info: any): string {
 	lines.push('');
 	if (info.commits && info.commits.length) {
 		lines.push('最近提交');
-		for (const c of info.commits.slice(0, 3)) lines.push('- ' + cstTime(c.at) + (c.title ? ' · ' + c.title : ''));
+		for (const c of info.commits.slice(0, 3)) lines.push('- ' + cstTime(c.at) + (c.title ? ' ' + c.title : ''));
 		lines.push('');
 	}
-	lines.push('[查看项目源码](https://github.com/' + WTMOD_REPO + ') · 问题反馈 QQ 群 1137325549');
+	lines.push('项目主页：https://github.com/' + WTMOD_REPO);
+	lines.push('问题反馈 QQ 群：1137325549');
 	lines.push('');
-	lines.push('本贴由系统自动同步（每 5 分钟检查一次），最后检查：' + cstTime(new Date().toISOString()));
+	lines.push('本贴由系统自动检查上游更新（每 5 分钟一次），最后检查：' + cstTime(new Date().toISOString()));
 	return lines.join('\n');
 }
 
@@ -299,18 +301,16 @@ async function syncWtModTool(env: any) {
 		postId = Number(ins && ins.meta && ins.meta.last_row_id) || 0;
 		action = 'created';
 	} else {
-		const cur: any = await db.prepare('SELECT category_id, is_pinned, is_system FROM posts WHERE id = ?').bind(postId).first();
-		const changed = !prev.version
-			|| prev.version !== info.version
-			|| prev.assetUrl !== info.assetUrl
-			|| (info.source === 'release' && prev.commitAt !== info.commitAt);
-		if (changed) {
+		if (!info.version) {
+			action = 'skipped';
+		} else {
+			const logged = !prev.version
+				|| prev.version !== info.version
+				|| prev.assetUrl !== info.assetUrl
+				|| (info.source === 'release' && prev.commitAt !== info.commitAt);
 			await db.prepare('UPDATE posts SET title = ?, content = ?, category_id = ?, is_pinned = 1, is_system = 1, space = ? WHERE id = ?')
 				.bind(title, body, cat.id, cat.space || 'wt', postId).run();
-			action = 'updated';
-		} else if (!cur || Number(cur.category_id) !== Number(cat.id) || !Number(cur.is_pinned) || !Number(cur.is_system)) {
-			await db.prepare('UPDATE posts SET category_id = ?, is_pinned = 1, is_system = 1, space = ? WHERE id = ?')
-				.bind(cat.id, cat.space || 'wt', postId).run();
+			action = logged ? 'updated' : 'touched';
 		}
 	}
 
@@ -1765,17 +1765,6 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				return jsonResponse(r);
 			} catch (e) {
 				return handleError(e);
-			}
-		}
-
-		// TEMP DIAG（验证完删除）
-		if (url.pathname === '/api/_wtsync' && (method === 'GET' || method === 'POST')) {
-			if (new URL(request.url).searchParams.get('k') !== 'wts2026') return new Response('no', { status: 404 });
-			try {
-				const r = await syncWtModTool(env);
-				return jsonResponse(r);
-			} catch (e: any) {
-				return jsonResponse({ err: String(e && e.message || e), stack: String(e && e.stack || '').slice(0, 1500) }, 500);
 			}
 		}
 
