@@ -268,6 +268,11 @@ async function syncWtModTool(env: any) {
 	const cat: any = await db.prepare('SELECT id, space FROM categories WHERE name = ?').bind(WTMOD_CATEGORY_NAME).first();
 	if (!cat) return { ok: false, error: 'category not found: ' + WTMOD_CATEGORY_NAME };
 
+	// 系统帖作者：优先管理员，退回首个小 id 用户（满足外键）
+	const au: any = await db.prepare("SELECT id FROM users ORDER BY CASE WHEN role = 'admin' THEN 0 ELSE 1 END, id ASC LIMIT 1").first();
+	const sysAuthorId = au ? Number(au.id) : 0;
+	if (!sysAuthorId) return { ok: false, error: 'no user available for system post' };
+
 	const prevRow: any = await db.prepare('SELECT value FROM settings WHERE key = ?').bind(WTMOD_STATE_KEY).first();
 	let prev: any = {};
 	try { prev = prevRow && prevRow.value ? JSON.parse(prevRow.value) : {}; } catch (e) { prev = {}; }
@@ -289,8 +294,8 @@ async function syncWtModTool(env: any) {
 	let action = 'unchanged';
 	if (!postId) {
 		const ins: any = await db.prepare(
-			'INSERT INTO posts (author_id, title, content, category_id, is_pinned, is_system, space) VALUES (1, ?, ?, ?, 1, 1, ?)'
-		).bind(title, body, cat.id, cat.space || 'wt').run();
+			'INSERT INTO posts (author_id, title, content, category_id, is_pinned, is_system, space) VALUES (?, ?, ?, ?, 1, 1, ?)'
+		).bind(sysAuthorId, title, body, cat.id, cat.space || 'wt').run();
 		postId = Number(ins && ins.meta && ins.meta.last_row_id) || 0;
 		action = 'created';
 	} else {
@@ -315,7 +320,7 @@ async function syncWtModTool(env: any) {
 
 	if (postId && (action === 'created' || action === 'updated')) {
 		const note = escAll('已同步 ' + (info.version || '最新版') + (info.commitAt ? '（' + cstTime(info.commitAt) + '）' : ''));
-		await db.prepare('INSERT INTO comments (post_id, author_id, content) VALUES (?, 1, ?)').bind(postId, note).run();
+		await db.prepare('INSERT INTO comments (post_id, author_id, content) VALUES (?, ?, ?)').bind(postId, sysAuthorId, note).run();
 		await db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
 			.bind(WTMOD_STATE_KEY, JSON.stringify({ version: info.version, assetUrl: info.assetUrl, commitAt: info.commitAt })).run();
 	}
