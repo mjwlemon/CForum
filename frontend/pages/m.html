@@ -70,6 +70,12 @@
   .wtabs button{flex:0 0 auto;border:0;background:var(--fill);color:var(--text-2);font-family:inherit;font-size:13px;font-weight:600;padding:7px 14px;border-radius:20px;cursor:pointer;transition:background .18s,color .18s;}
   .wtabs button.on{background:var(--accent);color:#fff;}
 
+  /* 分区切换 */
+  .zonebar{display:flex;gap:6px;padding:0 14px 9px;}
+  .zonebar button{flex:1;min-width:0;height:36px;border:0;border-radius:11px;background:var(--fill);color:var(--text-2);font-family:inherit;font-size:13.5px;font-weight:650;letter-spacing:-.2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .18s,color .18s,transform .18s;}
+  .zonebar button.on{background:var(--accent);color:#fff;}
+  .zonebar button:active{transform:scale(.975);}
+
   /* 发帖浮动按钮 */
   .fab{position:absolute;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0));width:52px;height:52px;border-radius:26px;border:0;cursor:pointer;background:var(--accent);color:#fff;display:grid;place-items:center;z-index:6;box-shadow:0 12px 26px -10px var(--accent-deep),0 4px 10px rgba(0,0,0,.12);transition:transform .2s;}
   .fab:active{transform:scale(.94);}
@@ -258,7 +264,7 @@
     .d-body{font-size:17px;line-height:1.78;}
     .searchbar{margin:0 22px 14px;}
     .seg{margin:0 22px 16px;max-width:420px;}
-    .wh-row,.wtabs{padding-left:22px;padding-right:22px;}
+    .wh-row,.wtabs,.zonebar{padding-left:22px;padding-right:22px;}
     .fab{right:26px;bottom:26px;}
   }
   @media (prefers-reduced-motion:reduce){
@@ -285,6 +291,10 @@
         </button>
         <button class="wh-avatar" id="whAvatar" data-act="go" data-val="#/me" aria-label="我的">?</button>
       </div>
+    </div>
+    <div class="zonebar" id="zonebar">
+      <button data-act="zone" data-val="study">学习交流</button>
+      <button data-act="zone" data-val="wt">战争雷霆 MOD</button>
     </div>
     <nav class="wtabs" id="wtabs">
       <button data-act="go" data-val="#/">首页</button>
@@ -363,6 +373,8 @@
 
   var S = {
     accent: "#0A84FF", theme: "light",
+    space: (function(){ try{ var v = localStorage.getItem('cforum-zone'); return (v === 'wt' || v === 'study') ? v : 'study'; }catch(e){ return 'study'; } })(),
+    catsSpace: null,
     q: "", sort: "time", offset: 0, posts: [], total: 0,
     cats: null, catsAt: 0,
     post: null, comments: null,
@@ -602,6 +614,17 @@
 
   var NAV_ON = {'':false, '/':false, '/boards':false, '/msg':false, '/me':false, '/new':true, '/fb':true};
 
+  /* ===== 分区 ===== */
+  var ZONES = {
+    study: {name:'学习交流', short:'学习', desc:'课程、科研、学术与日常学习讨论', empty:'还没有学习类帖子'},
+    wt: {name:'战争雷霆 MOD', short:'战雷', desc:'wop 版本发布、MOD 安装与玩法交流', empty:'还没有战雷 MOD 相关帖子'}
+  };
+  function zone(){ return ZONES[S.space] || ZONES.study; }
+  function syncZones(){
+    var bs = document.querySelectorAll('#zonebar button');
+    for(var i=0;i<bs.length;i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-val') === S.space);
+  }
+
   function parseHash(){
     var h = (location.hash || '#/').replace(/^#/,'');
     if(!h) h = '/';
@@ -666,7 +689,9 @@
 
   /* ===== 视图：首页 ===== */
   function viewHome(){
-    var h = '<h1 class="large-title">首页</h1>';
+    var z = zone();
+    var h = '<h1 class="large-title">'+esc(z.name)+'</h1>';
+    h += '<p class="sub">'+esc(z.desc)+'</p>';
     h += '<div class="searchbar" data-act="focusSearch">'+ico('search',17)+
          '<input id="qInput" placeholder="搜索帖子、板块" value="'+esc(S.q)+'">'+
          (S.q ? '<span data-act="clearQ" style="font-size:12px;color:var(--accent);font-weight:600">清除</span>' : '')+
@@ -684,7 +709,7 @@
     if(S.err) return '<div class="err-box">'+esc(S.err)+'</div>';
     if(!S.posts.length){
       if(S.loading) return skeleton(3);
-      return '<div class="empty"><b>'+(S.q?'没有搜到相关内容':'还没有帖子')+'</b>'+
+      return '<div class="empty"><b>'+(S.q?'没有搜到相关内容':esc(zone().empty))+'</b>'+
              (S.q?'换个关键词试试':'来发第一篇吧')+'</div>';
     }
     var h = '';
@@ -719,7 +744,7 @@
     if(S.loading) return;
     S.loading = true; S.err = null;
     if(!append){ S.offset = 0; S.posts = []; paintPosts(); }
-    var qs = '?limit=15&offset='+S.offset+'&sort_by='+encodeURIComponent(S.sort);
+    var qs = '?limit=15&offset='+S.offset+'&sort_by='+encodeURIComponent(S.sort)+'&space='+encodeURIComponent(S.space);
     if(S.q) qs += '&q='+encodeURIComponent(S.q);
     try{
       var data = await api('/api/posts'+qs);
@@ -744,12 +769,13 @@
   /* ===== 视图：板块 ===== */
   function viewBoards(){
     var h = '<h1 class="large-title">板块</h1>';
+    h += '<p class="sub">'+esc(zone().name)+' · 仅显示该分区的板块</p>';
     if(!S.cats){
       h += '<div class="grid2">'+'<div class="bcard" style="height:118px"></div><div class="bcard" style="height:118px"></div></div>';
       return h;
     }
     if(!S.cats.length){
-      h += '<div class="empty"><b>还没有板块</b>管理员还没有创建分类</div>';
+      h += '<div class="empty"><b>这个分区还没有板块</b>管理员还没有为「'+esc(zone().name)+'」创建板块</div>';
       return h;
     }
     h += '<p class="sub">'+S.cats.length+' 个板块</p>';
@@ -768,10 +794,11 @@
   }
 
   async function loadCats(force){
-    if(S.cats && !force) return S.cats;
+    if(S.cats && !force && S.catsSpace === S.space) return S.cats;
     try{
-      var data = await api('/api/categories');
+      var data = await api('/api/categories?space='+encodeURIComponent(S.space));
       S.cats = Array.isArray(data) ? data : [];
+      S.catsSpace = S.space;
     }catch(e){
       S.cats = [];
       toast(e.message || '板块加载失败');
@@ -916,12 +943,17 @@
 
   /* ===== 视图：发帖 ===== */
   function viewCompose(){
+    var z = zone();
     var h = '<h1 class="large-title">发新帖</h1>';
+    h += '<p class="sub">发布到「'+esc(z.name)+'」，只在该分区可见</p>';
     h += '<div class="compose">';
     h += '<div class="field"><input id="fTitle" placeholder="标题（最多 30 字）" maxlength="30"></div>';
     h += '<div class="field"><textarea id="fBody" placeholder="说点什么…（最多 3000 字）" maxlength="3000"></textarea></div>';
     h += '<div style="padding:0 4px 8px;font-size:12.5px;font-weight:600;color:var(--text-2)">选择板块</div>';
     h += '<div class="pick" id="fPick">';
+    if(S.cats && !S.cats.length){
+      h += '<span style="font-size:12.5px;color:var(--text-3)">该分区暂无板块，将发布为未分类</span>';
+    }
     if(S.cats){
       for(var i=0;i<S.cats.length;i++){
         h += '<button data-act="pickCat" data-val="'+S.cats[i].id+'" class="'+(S.pickCat===S.cats[i].id?'on':'')+'">'+esc(S.cats[i].name)+'</button>';
@@ -1157,6 +1189,17 @@
       return;
     }
 
+    if(act === 'zone'){
+      if(S.space === val) return;
+      S.space = val;
+      try{ localStorage.setItem('cforum-zone', val); }catch(e){}
+      S.cats = null; S.catsSpace = null; S.pickCat = null;
+      S.q = ''; S.offset = 0; S.posts = []; S.total = 0; S.err = null;
+      syncZones();
+      route();
+      return;
+    }
+
     if(act === 'sort'){
       if(S.sort === val) return;
       S.sort = val;
@@ -1275,7 +1318,8 @@
       api('/api/posts', {method:'POST', body:{
         title: ti.value.trim(),
         content: bo.value.trim(),
-        category_id: S.pickCat || null
+        category_id: S.pickCat || null,
+        space: S.space
       }}).then(function(){
         toast('发布成功');
         location.hash = '#/';
@@ -1436,6 +1480,7 @@
 
   applyTheme();
   syncAvatar();
+  syncZones();
 
   window.addEventListener('hashchange', route);
   route();

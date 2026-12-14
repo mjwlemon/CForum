@@ -192,6 +192,7 @@
   .cat-row{display:flex;align-items:center;gap:10px;padding:12px 16px;position:relative;}
   .cat-row + .cat-row::before{content:'';position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep);}
   .cat-name{flex:1;font-size:15.5px;letter-spacing:-.2px;border:0;background:transparent;color:var(--text);font-family:inherit;padding:4px 0;outline:0;min-width:0;}
+  .cat-zone{border:0;outline:0;background:var(--fill);color:var(--text-2);font-family:inherit;font-size:12.5px;font-weight:650;border-radius:8px;padding:6px 7px;cursor:pointer;flex:0 0 auto;}
   .cat-count{font-size:12px;color:var(--text-3);}
   .ok-tip{display:none;margin:12px 2px 0;padding:12px 14px;border-radius:14px;background:rgba(52,199,89,.12);color:#1F8A3B;font-size:13.5px;line-height:1.55;}
   .ok-tip.show{display:block;}
@@ -344,6 +345,7 @@
     <div class="sheet-head"><h3>分类名称</h3><button class="sheet-done" id="catDone">关闭</button></div>
     <div class="sheet-body">
       <div class="fld"><label>名称</label><input id="catName" maxlength="20" placeholder="例如：技术讨论"></div>
+      <div class="fld"><label>归属分区</label><div class="seg" id="catZone"><button data-val="study" class="on">学习交流</button><button data-val="wt">战争雷霆 MOD</button></div></div>
       <button class="primary" id="catSave">保存</button>
     </div>
   </div>
@@ -747,6 +749,10 @@
       box.innerHTML = cats.map(function(c){
         return '<div class="cat-row" data-id="' + c.id + '">' +
           '<input class="cat-name" value="' + esc(c.name) + '" maxlength="20" data-id="' + c.id + '">' +
+          '<select class="cat-zone" data-id="' + c.id + '" title="归属分区">' +
+            '<option value="study"' + ((c.space || 'study') === 'study' ? ' selected' : '') + '>学习交流</option>' +
+            '<option value="wt"' + (c.space === 'wt' ? ' selected' : '') + '>战争雷霆</option>' +
+          '</select>' +
           '<button class="mini" data-act="save" title="保存"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4.2 4.2L19 7"/></svg></button>' +
           '<button class="mini del" data-act="del" title="删除"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
           '</div>';
@@ -766,7 +772,8 @@
     var name = (input.value || '').trim();
     if(btn.getAttribute('data-act') === 'save'){
       if(!name){ showAlert('分类名不能为空'); return; }
-      api('/admin/categories/' + id, { method:'PUT', headers: secHeaders(), body: JSON.stringify({ name:name }) })
+      var zsel = row.querySelector('.cat-zone');
+      api('/admin/categories/' + id, { method:'PUT', headers: secHeaders(), body: JSON.stringify({ name:name, space: zsel ? zsel.value : undefined }) })
         .then(function(){ ok('分类已更新'); loadCats(); })
         .catch(function(err){ showAlert(err.message); });
     }else{
@@ -781,17 +788,26 @@
   var catWrap = document.getElementById('catWrap');
   document.getElementById('addCat').addEventListener('click', function(){
     document.getElementById('catName').value = '';
+    var zs = document.querySelectorAll('#catZone button');
+    for(var zi=0; zi<zs.length; zi++) zs[zi].classList.toggle('on', zs[zi].getAttribute('data-val') === 'study');
     catWrap.classList.add('open');
     setTimeout(function(){ document.getElementById('catName').focus(); }, 320);
   });
   function closeCat(){ catWrap.classList.remove('open'); }
   document.getElementById('catDone').addEventListener('click', closeCat);
+  document.getElementById('catZone').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-val]');
+    if(!b) return;
+    var bs = this.querySelectorAll('button');
+    for(var i=0;i<bs.length;i++) bs[i].classList.toggle('on', bs[i] === b);
+  });
   document.getElementById('catScrim').addEventListener('click', closeCat);
   document.getElementById('catSave').addEventListener('click', function(){
     var name = document.getElementById('catName').value.trim();
     if(!name){ showAlert('分类名不能为空'); return; }
     var b = this; b.disabled = true; b.textContent = '保存中…';
-    jpost('/admin/categories', { name:name }).then(function(){
+    var zBtn = document.querySelector('#catZone button.on');
+    jpost('/admin/categories', { name:name, space: zBtn ? zBtn.getAttribute('data-val') : 'study' }).then(function(){
       closeCat(); ok('分类已创建'); loadCats();
     }).catch(function(e){ showAlert(e.message); }).then(function(){
       b.disabled = false; b.textContent = '保存';

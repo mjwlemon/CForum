@@ -7,6 +7,17 @@ import { Security, UserPayload } from './security';
 
 let messagesTableReady = false;
 
+// ===== 分区（Space）：站点顶层分流，两个社区内容互不混杂，用户可自行切换 =====
+const SPACES = [
+	{ key: 'study', name: '学习交流', short: '学习', desc: '课程、科研、学术与日常学习讨论' },
+	{ key: 'wt', name: '战争雷霆 MOD', short: '战雷', desc: 'wop 版本发布、MOD 安装与玩法交流' }
+];
+const SPACE_KEYS = ['study', 'wt'];
+function normalizeSpace(v: any): string {
+	const k = String(v || '').trim().toLowerCase();
+	return SPACE_KEYS.indexOf(k) === -1 ? 'study' : k;
+}
+
 // In-site inbox table: suggestions from visitors land here for the admins.
 async function ensureMessagesTable(db: any) {
 	if (messagesTableReady) return;
@@ -312,6 +323,28 @@ export default {
 					console.error('Error running schema statement', e, stmt);
 				}
 			}
+			// 分区迁移：posts / categories 增加 space 列（幂等，重复执行安全）
+			for (const stmt of [
+				`ALTER TABLE posts ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`,
+				`ALTER TABLE categories ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`
+			]) {
+				try { await env.cforum_db.prepare(stmt).run(); } catch (e) { /* duplicate column */ }
+			}
+			try {
+				// 只在首次初始化时回填一次，之后由管理员在后台自主调整（避免每次请求把人工改动覆盖掉）
+				const zoneInit = await env.cforum_db.prepare("SELECT value FROM settings WHERE key = 'zone_init'").first();
+				if (!zoneInit) {
+					// 老数据回填：wop / 战争雷霆 / mod 相关板块归入 wt 区
+					await env.cforum_db.prepare(
+						`UPDATE categories SET space = 'wt' WHERE space = 'study' AND (name LIKE '%wop%' OR name LIKE '%WOP%' OR name LIKE '%战争%' OR name LIKE '%战雷%' OR name LIKE '%MOD%' OR name LIKE '%mod%' OR name LIKE '%模组%')`
+					).run();
+					// 帖子分区跟随所属板块
+					await env.cforum_db.prepare(
+						`UPDATE posts SET space = (SELECT c.space FROM categories c WHERE c.id = posts.category_id) WHERE category_id IS NOT NULL AND EXISTS (SELECT 1 FROM categories c WHERE c.id = posts.category_id AND c.space <> posts.space)`
+					).run();
+					await env.cforum_db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('zone_init', '1')").run();
+				}
+			} catch (e) {}
 			// verify posts table exists now
 			try {
 				await env.cforum_db.prepare('SELECT 1 FROM posts LIMIT 1').first();
@@ -375,7 +408,7 @@ export default {
             '/api/config', '/api/login', '/api/register', '/api/verify', 
             '/api/auth/forgot-password', '/api/auth/reset-password', '/api/verify-email-change',
              // Static/Public GETs
-            '/api/posts', '/api/categories', '/api/users' 
+            '/api/posts', '/api/categories', '/api/users', '/api/spaces' 
         ];
         
         // Relax check for public GETs that don't need nonce
@@ -1216,10 +1249,29 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			}
 		}
 
+		// GET /api/spaces —— 分区列表（含各分区帖子数）
+		if (url.pathname === '/api/spaces' && method === 'GET') {
+			try {
+				const { results } = await env.cforum_db.prepare(
+					`SELECT space, COUNT(*) as count FROM posts GROUP BY space`
+				).all();
+				const counts: any = {};
+				for (const r of ((results || []) as any[])) counts[r.space] = Number(r.count || 0);
+				return jsonResponse(SPACES.map((sp) => ({ ...sp, count: counts[sp.key] || 0 })));
+			} catch (e) {
+				return handleError(e);
+			}
+		}
+
 		// GET /api/categories
 		if (url.pathname === '/api/categories' && method === 'GET') {
 			try {
-				const { results } = await env.cforum_db.prepare('SELECT * FROM categories ORDER BY created_at ASC').all();
+				const spaceFilter = (url.searchParams.get('space') || '').trim();
+				let catSql = 'SELECT * FROM categories';
+				const catParams: any[] = [];
+				if (spaceFilter) { catSql += ' WHERE space = ?'; catParams.push(normalizeSpace(spaceFilter)); }
+				catSql += ' ORDER BY created_at ASC';
+				const { results } = await env.cforum_db.prepare(catSql).bind(...catParams).all();
 				return jsonResponse(results);
 			} catch (e) {
 				return handleError(e);
@@ -1233,10 +1285,10 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				if (userPayload.role !== 'admin') return jsonResponse({ error: 'Unauthorized' }, 403);
 
 				const body = await request.json() as any;
-				const { name } = body;
+				const { name, space } = body;
 				if (!name) return jsonResponse({ error: 'Missing name' }, 400);
 				
-				const { success } = await env.cforum_db.prepare('INSERT INTO categories (name) VALUES (?)').bind(name).run();
+				const { success } = await env.cforum_db.prepare('INSERT INTO categories (name, space) VALUES (?, ?)').bind(name, normalizeSpace(space)).run();
 				await security.logAudit(userPayload.id, 'CREATE_CATEGORY', 'category', name, {}, request);
 				return jsonResponse({ success });
 			} catch (e) {
@@ -1252,11 +1304,18 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				if (userPayload.role !== 'admin') return jsonResponse({ error: 'Unauthorized' }, 403);
 
 				const body = await request.json() as any;
-				const { name } = body;
+				const { name, space } = body;
 				if (!name) return jsonResponse({ error: 'Missing name' }, 400);
 				
-				await env.cforum_db.prepare('UPDATE categories SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').bind(name, id).run();
-				await security.logAudit(userPayload.id, 'UPDATE_CATEGORY', 'category', id, { name }, request);
+				if (space !== undefined && space !== null && String(space).trim() !== '') {
+					const sp = normalizeSpace(space);
+					await env.cforum_db.prepare('UPDATE categories SET name = ?, updated_at = CURRENT_TIMESTAMP, space = ? WHERE id = ?').bind(name, sp, id).run();
+					// 板块换区后，其下帖子一并跟随
+					await env.cforum_db.prepare('UPDATE posts SET space = ? WHERE category_id = ?').bind(sp, id).run();
+				} else {
+					await env.cforum_db.prepare('UPDATE categories SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').bind(name, id).run();
+				}
+				await security.logAudit(userPayload.id, 'UPDATE_CATEGORY', 'category', id, { name, space }, request);
 				return jsonResponse({ success: true });
 			} catch (e) {
 				return handleError(e);
@@ -1581,7 +1640,9 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 					if (!category) return jsonResponse({ error: 'Category not found' }, 404);
 				}
 
-				await env.cforum_db.prepare('UPDATE posts SET category_id = ? WHERE id = ?').bind(category_id || null, id).run();
+				await env.cforum_db.prepare(
+					'UPDATE posts SET category_id = ?, space = COALESCE((SELECT space FROM categories WHERE id = ?), space) WHERE id = ?'
+				).bind(category_id || null, category_id || null, id).run();
 				
 				await security.logAudit(userPayload.id, 'ADMIN_MOVE_POST', 'post', id, { category_id }, request);
 				return jsonResponse({ success: true });
@@ -1856,6 +1917,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				const limit = parseInt(url.searchParams.get('limit') || '20');
 				const offset = parseInt(url.searchParams.get('offset') || '0');
 				const categoryId = url.searchParams.get('category_id');
+				const spaceParam = (url.searchParams.get('space') || '').trim();
 				const q = (url.searchParams.get('q') || url.searchParams.get('query') || '').trim();
 				const sortByRaw = (url.searchParams.get('sort_by') || 'time').trim().toLowerCase();
 				const sortDirRaw = (url.searchParams.get('sort_dir') || 'desc').trim().toLowerCase();
@@ -1888,6 +1950,12 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
                         countParams.push(categoryId);
                     }
                 }
+
+				if (spaceParam && SPACE_KEYS.indexOf(spaceParam) !== -1) {
+					conditions.push(`posts.space = ?`);
+					params.push(spaceParam);
+					countParams.push(spaceParam);
+				}
 
 				if (q) {
 					conditions.push(`(posts.title LIKE ? OR posts.content LIKE ?)`);
@@ -2030,8 +2098,8 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				}
 
 				await env.cforum_db.prepare(
-					'UPDATE posts SET title = ?, content = ?, category_id = ? WHERE id = ?'
-				).bind(title.trim(), content.trim(), category_id || null, postId).run();
+					'UPDATE posts SET title = ?, content = ?, category_id = ?, space = COALESCE((SELECT space FROM categories WHERE id = ?), space) WHERE id = ?'
+				).bind(title.trim(), content.trim(), category_id || null, category_id || null, postId).run();
 				
 				await security.logAudit(userPayload.id, 'UPDATE_POST', 'post', postId, { title_length: title.length }, request);
 
@@ -2195,7 +2263,8 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 
 				// 发帖不再要求人机验证（仅注册/登录/找回密码保留）
 
-				const { title, content: rawContent, category_id } = body;
+				const { title, content: rawContent, category_id, space: rawSpace } = body;
+				let space = normalizeSpace(rawSpace);
 				let content = rawContent;
 				
 				if (!title || !content) {
@@ -2229,15 +2298,16 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 					.replace(/"/g, '&quot;')
 					.replace(/'/g, '&#039;');
 
-				// Validate Category
+				// Validate Category（板块决定分区，避免串区）
 				if (category_id) {
-					const category = await env.cforum_db.prepare('SELECT id FROM categories WHERE id = ?').bind(category_id).first();
+					const category: any = await env.cforum_db.prepare('SELECT id, space FROM categories WHERE id = ?').bind(category_id).first();
 					if (!category) return jsonResponse({ error: 'Category not found' }, 400);
+					if (category.space) space = normalizeSpace(category.space);
 				}
 
 				const { success } = await env.cforum_db.prepare(
-					'INSERT INTO posts (author_id, title, content, category_id) VALUES (?, ?, ?, ?)'
-				).bind(userPayload.id, safeTitle.trim(), content.trim(), category_id || null).run();
+					'INSERT INTO posts (author_id, title, content, category_id, space) VALUES (?, ?, ?, ?, ?)'
+				).bind(userPayload.id, safeTitle.trim(), content.trim(), category_id || null, space).run();
 				
 				await security.logAudit(userPayload.id, 'CREATE_POST', 'post', 'new', { title_length: safeTitle.length }, request);
 
