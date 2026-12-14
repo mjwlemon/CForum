@@ -6,6 +6,7 @@ import * as OTPAuth from 'otpauth';
 import { Security, UserPayload } from './security';
 
 let messagesTableReady = false;
+let schemaColsReady = false;
 
 // ===== 分区（Space）：站点顶层分流，两个社区内容互不混杂，用户可自行切换 =====
 const SPACES = [
@@ -141,6 +142,187 @@ async function verifyTurnstile(token: string, ip: string, secretKey: string): Pr
 	return outcome.success;
 }
 
+/* ===================== WTModTool 版本发布：自动同步 ===================== */
+const WTMOD_REPO = 'hutao6188/WTModTool';
+const WTMOD_CATEGORY_NAME = 'WTModTool版本发布';
+const WTMOD_STATE_KEY = 'wtmodtool_sync_state';
+const WTMOD_POST_KEY = 'wtmodtool_post_id';
+
+function escAll(v: any): string {
+	return String(v == null ? '' : v)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#039;');
+}
+
+function cstTime(v: any): string {
+	if (!v) return '';
+	const d = new Date(String(v));
+	if (isNaN(d.getTime())) return String(v);
+	const t = new Date(d.getTime() + 8 * 3600 * 1000);
+	const p = (x: number) => (x < 10 ? '0' + x : String(x));
+	return t.getUTCFullYear() + '-' + p(t.getUTCMonth() + 1) + '-' + p(t.getUTCDate()) + ' ' + p(t.getUTCHours()) + ':' + p(t.getUTCMinutes());
+}
+
+async function ghGet(url: string): Promise<string | null> {
+	try {
+		const res: any = await fetch(url, {
+			headers: { 'User-Agent': 'CForum-WTModTool-Sync', 'Accept': '*/*' },
+			cf: { cacheTtl: 120, cacheEverything: true }
+		} as any);
+		if (!res || !res.ok) return null;
+		return await res.text();
+	} catch (e) {
+		return null;
+	}
+}
+
+async function readWtModLatest() {
+	const info: any = { version: '', assetUrl: '', assetName: '', assetSize: 0, commitAt: '', commits: [], source: 'archive' };
+
+	// 1) 优先用 GitHub Release（若上游以后开始发 Release）
+	const relText = await ghGet('https://api.github.com/repos/' + WTMOD_REPO + '/releases/latest');
+	if (relText) {
+		try {
+			const rel: any = JSON.parse(relText);
+			info.version = String(rel.tag_name || rel.name || '').trim();
+			info.commitAt = rel.published_at || '';
+			const assets = Array.isArray(rel.assets) ? rel.assets : [];
+			const pick = assets.find((a: any) => /\.(zip|7z|rar|exe)$/i.test(String(a.name))) || assets[0];
+			if (pick) {
+				info.assetUrl = pick.browser_download_url;
+				info.assetName = pick.name;
+				info.assetSize = Number(pick.size || 0);
+				info.source = 'release';
+			}
+		} catch (e) { /* ignore */ }
+	}
+
+	// 2) README 里的版本号（raw，不消耗 API 配额）
+	if (!info.version) {
+		const readme = await ghGet('https://raw.githubusercontent.com/' + WTMOD_REPO + '/main/README.md');
+		if (readme) {
+			const m = readme.match(/当前版本[:：]\s*\**\s*([vV]?[0-9][0-9A-Za-z.\-+]*)/);
+			if (m) info.version = m[1];
+		}
+	}
+
+	// 3) 最近提交（atom，不限流）
+	const atom = await ghGet('https://github.com/' + WTMOD_REPO + '/commits/main.atom');
+	if (atom) {
+		const chunks = atom.split('<entry>').slice(1, 6);
+		for (const c of chunks) {
+			const t = (c.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '';
+			const u = (c.match(/<updated>([^<]+)<\/updated>/) || [])[1] || '';
+			const title = t.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+			if (title) info.commits.push({ title, at: u });
+		}
+		if (!info.commitAt && info.commits[0]) info.commitAt = info.commits[0].at;
+	}
+
+	// 4) 没有 Release 时，用仓库 main 分支压缩包作为下载文件
+	if (!info.assetUrl) {
+		info.assetUrl = 'https://github.com/' + WTMOD_REPO + '/archive/refs/heads/main.zip';
+		info.assetName = 'WTModTool 源码包 (main.zip)';
+		info.source = 'archive';
+	}
+	return info;
+}
+
+function wtModPostBody(info: any): string {
+	const size = info.assetSize ? ' · ' + (info.assetSize / 1048576).toFixed(1) + ' MB' : '';
+	const lines: string[] = [];
+	lines.push('**当前版本：' + (info.version || '未知') + '**');
+	lines.push('');
+	lines.push('下载：[' + info.assetName + '](' + info.assetUrl + ')' + size);
+	lines.push('');
+	lines.push('使用方法');
+	lines.push('1. 下载后解压到任意目录');
+	lines.push('2. 双击 01_OPEN_PROGRAM.cmd');
+	lines.push('3. 浏览器打开 127.0.0.1:8850');
+	lines.push('4. 改完点右上角「保存并安装到游戏」');
+	lines.push('');
+	if (info.commits && info.commits.length) {
+		lines.push('最近提交');
+		for (const c of info.commits.slice(0, 3)) lines.push('- ' + cstTime(c.at) + (c.title ? ' · ' + c.title : ''));
+		lines.push('');
+	}
+	lines.push('[查看项目源码](https://github.com/' + WTMOD_REPO + ') · 问题反馈 QQ 群 1137325549');
+	lines.push('');
+	lines.push('本贴由系统自动同步（每 5 分钟检查一次），最后检查：' + cstTime(new Date().toISOString()));
+	return lines.join('\n');
+}
+
+async function syncWtModTool(env: any) {
+	const db = env.cforum_db;
+	// 定时任务不经过 fetch，这里自行保证列存在
+	for (const stmt of ['ALTER TABLE posts ADD COLUMN is_system INTEGER DEFAULT 0']) {
+		try { await db.prepare(stmt).run(); } catch (e) { /* exists */ }
+	}
+
+	const info = await readWtModLatest();
+	if (!info.version && !info.commitAt) return { ok: false, error: 'upstream unavailable' };
+
+	const cat: any = await db.prepare('SELECT id, space FROM categories WHERE name = ?').bind(WTMOD_CATEGORY_NAME).first();
+	if (!cat) return { ok: false, error: 'category not found: ' + WTMOD_CATEGORY_NAME };
+
+	const prevRow: any = await db.prepare('SELECT value FROM settings WHERE key = ?').bind(WTMOD_STATE_KEY).first();
+	let prev: any = {};
+	try { prev = prevRow && prevRow.value ? JSON.parse(prevRow.value) : {}; } catch (e) { prev = {}; }
+
+	const body = escAll(wtModPostBody(info));
+	const title = 'WTModTool 最新版下载（自动同步）';
+
+	const pidRow: any = await db.prepare('SELECT value FROM settings WHERE key = ?').bind(WTMOD_POST_KEY).first();
+	let postId = pidRow ? Number(pidRow.value) : 0;
+	if (postId) {
+		const exist: any = await db.prepare('SELECT id FROM posts WHERE id = ?').bind(postId).first();
+		if (!exist) postId = 0;
+	}
+	if (!postId) {
+		const found: any = await db.prepare('SELECT id FROM posts WHERE is_system = 1 AND category_id = ? ORDER BY id DESC LIMIT 1').bind(cat.id).first();
+		if (found) postId = Number(found.id);
+	}
+
+	let action = 'unchanged';
+	if (!postId) {
+		const ins: any = await db.prepare(
+			'INSERT INTO posts (author_id, title, content, category_id, is_pinned, is_system, space) VALUES (1, ?, ?, ?, 1, 1, ?)'
+		).bind(title, body, cat.id, cat.space || 'wt').run();
+		postId = Number(ins && ins.meta && ins.meta.last_row_id) || 0;
+		action = 'created';
+	} else {
+		const cur: any = await db.prepare('SELECT category_id, is_pinned, is_system FROM posts WHERE id = ?').bind(postId).first();
+		const changed = !prev.version
+			|| prev.version !== info.version
+			|| prev.assetUrl !== info.assetUrl
+			|| (info.source === 'release' && prev.commitAt !== info.commitAt);
+		if (changed) {
+			await db.prepare('UPDATE posts SET title = ?, content = ?, category_id = ?, is_pinned = 1, is_system = 1, space = ? WHERE id = ?')
+				.bind(title, body, cat.id, cat.space || 'wt', postId).run();
+			action = 'updated';
+		} else if (!cur || Number(cur.category_id) !== Number(cat.id) || !Number(cur.is_pinned) || !Number(cur.is_system)) {
+			await db.prepare('UPDATE posts SET category_id = ?, is_pinned = 1, is_system = 1, space = ? WHERE id = ?')
+				.bind(cat.id, cat.space || 'wt', postId).run();
+		}
+	}
+
+	if (postId) {
+		await db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(WTMOD_POST_KEY, String(postId)).run();
+	}
+
+	if (postId && (action === 'created' || action === 'updated')) {
+		const note = escAll('已同步 ' + (info.version || '最新版') + (info.commitAt ? '（' + cstTime(info.commitAt) + '）' : ''));
+		await db.prepare('INSERT INTO comments (post_id, author_id, content) VALUES (?, 1, ?)').bind(postId, note).run();
+		await db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+			.bind(WTMOD_STATE_KEY, JSON.stringify({ version: info.version, assetUrl: info.assetUrl, commitAt: info.commitAt })).run();
+	}
+
+	return { ok: true, action, postId, version: info.version, source: info.source, assetUrl: info.assetUrl };
+}
+
 export default {
 	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 		const url = new URL(request.url);
@@ -223,9 +405,11 @@ export default {
 		// 分区列迁移（幂等）。注意：posts 表已存在时 ensureSchema 会提前 return，
 		// 所以迁移必须独立于“建表”流程单独执行。
 		const ensureZoneColumns = async () => {
+			if (schemaColsReady) return;
 			for (const stmt of [
 				`ALTER TABLE posts ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`,
-				`ALTER TABLE categories ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`
+				`ALTER TABLE categories ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`,
+				`ALTER TABLE posts ADD COLUMN is_system INTEGER DEFAULT 0`
 			]) {
 				try { await env.cforum_db.prepare(stmt).run(); } catch (e) { /* duplicate column */ }
 			}
@@ -242,6 +426,7 @@ export default {
 					await env.cforum_db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('zone_init', '1')").run();
 				}
 			} catch (e) { /* settings 表可能还不存在，建表后还会再调一次 */ }
+			schemaColsReady = true;
 		};
 
 		// Ensure the database schema exists before anything else.
@@ -1565,6 +1750,19 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			}
 		}
 
+		// POST /api/admin/sync/wtmodtool —— 手动触发一次同步
+		if (url.pathname === '/api/admin/sync/wtmodtool' && method === 'POST') {
+			try {
+				const userPayload = await authenticate(request);
+				if (userPayload.role !== 'admin') return jsonResponse({ error: 'Unauthorized' }, 403);
+				const r = await syncWtModTool(env);
+				await security.logAudit(userPayload.id, 'SYNC_WTMODTOOL', 'post', String(r && r.postId || ''), { action: r && r.action, version: r && r.version }, request);
+				return jsonResponse(r);
+			} catch (e) {
+				return handleError(e);
+			}
+		}
+
 		// DELETE /api/admin/posts/:id
 		if (url.pathname.startsWith('/api/admin/posts/') && method === 'DELETE') {
 			const id = url.pathname.split('/').pop();
@@ -1573,7 +1771,8 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				if (userPayload.role !== 'admin') return jsonResponse({ error: 'Unauthorized' }, 403);
 
 				// Delete images in post
-				const post = await env.cforum_db.prepare('SELECT content, author_id FROM posts WHERE id = ?').bind(id).first();
+				const post: any = await env.cforum_db.prepare('SELECT content, author_id, is_system FROM posts WHERE id = ?').bind(id).first();
+				if (post && Number(post.is_system) === 1) return jsonResponse({ error: '系统同步帖不可删除' }, 400);
 				if (post) {
 					const imageUrls = extractImageUrls(post.content as string);
 					if (imageUrls.length > 0) {
@@ -2120,8 +2319,9 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				const userPayload = await authenticate(request);
 				
 				// Check ownership
-				const post = await env.cforum_db.prepare('SELECT author_id, content FROM posts WHERE id = ?').bind(id).first();
+				const post: any = await env.cforum_db.prepare('SELECT author_id, content, is_system FROM posts WHERE id = ?').bind(id).first();
 				if (!post) return jsonResponse({ error: 'Post not found' }, 404);
+				if (Number(post.is_system) === 1) return jsonResponse({ error: '系统同步帖不可删除' }, 400);
 				
 				if (post.author_id !== userPayload.id) {
 					return jsonResponse({ error: 'Unauthorized' }, 403);
@@ -2386,5 +2586,9 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		}
 
 		return new Response('Not Found', { status: 404 });
+	},
+
+	async scheduled(_event: any, env: any, ctx: any) {
+		ctx.waitUntil(syncWtModTool(env).catch((e: any) => console.error('WTModTool sync failed', e)));
 	}
 };

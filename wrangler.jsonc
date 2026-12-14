@@ -41,6 +41,14 @@
 	 */
 	"workers_dev": true,
 	/**
+	 * 定时任务：每 5 分钟检查 WTModTool 上游更新
+	 */
+	"triggers": {
+		"crons": [
+			"*/5 * * * *"
+		]
+	},
+	/**
 	 * 邮件配置（非机密项）
 	 * 放在这里是为了和 Dashboard 保持一致，避免部署时被配置覆盖。
 	 * 机密项（SMTP_PASS / RESEND_KEY / JWT_SECRET / TURNSTILE_*）仍然只在
