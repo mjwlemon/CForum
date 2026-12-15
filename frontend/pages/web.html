@@ -2289,13 +2289,13 @@
       '<div class="wop-log" id="wopLog"></div>' +
       '<div class="wop-foot">仅在你本机执行 · 不动存档 · 自动留恢复点</div>';
     ['wopToken','wopGame','wopPack','wopDonor'].forEach(function(id){
-      var el = $(id);
+      var el = card.querySelector('#' + id);
       el.value = lsGet('wop-' + id);
       el.addEventListener('change', function(){ lsSet('wop-' + id, el.value.trim()); });
     });
-    $('wopConnect').addEventListener('click', connect);
-    $('wopPlan').addEventListener('click', function(){ run('plan'); });
-    $('wopUpgrade').addEventListener('click', function(){ run('upgrade'); });
+    card.querySelector('#wopConnect').addEventListener('click', connect);
+    card.querySelector('#wopPlan').addEventListener('click', function(){ run('plan'); });
+    card.querySelector('#wopUpgrade').addEventListener('click', function(){ run('upgrade'); });
     return card;
   }
   function ensure(){
