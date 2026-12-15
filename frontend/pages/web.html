@@ -1855,11 +1855,8 @@
       var m = list[j];
       var raw = String(m.title || m.from || '通知');
       var nm = raw.replace(/^版块建议[：:]\s*/, '');
-      var isSug = m.kind === 'suggest' || /^版块建议/.test(raw);
       var txt = m.content || m.body || m.summary || '';
-      var hp = huePair(raw);
       h += '<div class="row" data-act="readMsg" data-val="' + m.id + '">';
-      h += '<div class="avatar" style="width:36px;height:36px;font-size:14px;background:linear-gradient(140deg,hsl(' + hp[0] + ' 78% 60%),hsl(' + hp[1] + ' 74% 50%))">' + (isSug ? ico('bubble', 17, 2) : esc(nm.slice(0,1))) + '</div>';
       h += '<div class="row-main"><span class="row-t" style="font-weight:' + (m.is_read ? '500' : '650') + '">' + esc(nm) + '</span>';
       h += '<span class="row-s">' + esc(txt) + '</span></div>';
       h += '<div style="display:flex;align-items:center;gap:9px;flex:0 0 auto">';
