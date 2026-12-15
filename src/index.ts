@@ -300,7 +300,7 @@ function wtModPostBody(info: any): string {
 
 	blocks.push('遇到问题\nQQ 群：1137325549（问题反馈）\n项目主页：https://github.com/' + WTMOD_REPO);
 
-	blocks.push('本贴由系统自动检查上游更新（每 5 分钟一次），最后检查：' + cstTime(new Date().toISOString()));
+	blocks.push('本贴每 12 小时自动检查一次上游更新，发现新版会就地刷新上面的内容。最后检查：' + cstTime(new Date().toISOString()));
 	return blocks.join('\n\n');
 }
 
