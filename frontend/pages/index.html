@@ -319,6 +319,9 @@
     color:var(--text-2);cursor:pointer;font-size:15px;line-height:1;}
   #wopTool .wop-body{padding:0 14px 12px;}
   #wopTool.collapsed .wop-body{display:none;}
+  #wopTool .wop-dl{display:block;margin:0 0 6px;padding:7px 9px;border-radius:9px;font-size:11.5px;text-align:center;text-decoration:none;
+    background:rgba(10,132,255,.10);color:var(--accent);border:.5px solid rgba(10,132,255,.28);}
+  #wopTool .wop-dl:hover{background:rgba(10,132,255,.18);}
   #wopTool .wop-conn{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-2);margin-bottom:8px;}
   #wopTool .wop-dot{width:7px;height:7px;border-radius:50%;background:var(--text-3);flex:0 0 auto;}
   #wopTool.online .wop-dot{background:#34C759;}
@@ -1937,6 +1940,7 @@
   </div>
   <div class="wop-body">
     <div class="wop-conn"><span class="wop-dot"></span><span id="wopConnText">未连接本机助手</span><button type="button" id="wopConnect">连接</button></div>
+    <a class="wop-dl" href="/downloads/wop-upgrade-helper.zip" download>① 还没装？点这里下载本机助手（17 KB）</a>
     <label>连接码（本机启动器黑窗口里）</label>
     <input id="wopToken" type="text" placeholder="8 位连接码">
     <label>游戏目录</label>

@@ -475,6 +475,9 @@
   #wopCard .wop-dot{width:7px;height:7px;border-radius:50%;background:var(--text-3);flex:0 0 auto;display:inline-block;}
   #wopCard.online .wop-dot{background:#34C759;}
   #wopCard .wop-ver{font-size:10.5px;color:var(--text-3);font-weight:400;text-transform:none;letter-spacing:0;}
+  #wopCard .wop-dl{display:block;margin:0 0 8px;padding:7px 9px;border-radius:9px;font-size:11.5px;text-align:center;text-decoration:none;
+    background:rgba(10,132,255,.10);color:var(--accent);border:1px solid rgba(10,132,255,.28);}
+  #wopCard .wop-dl:hover{background:rgba(10,132,255,.18);}
   #wopCard .wop-conn{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-2);margin-bottom:8px;}
   #wopCard .wop-conn button{margin-left:auto;border:0;border-radius:7px;background:var(--fill);color:var(--text);font-size:11px;padding:3px 10px;cursor:pointer;}
   #wopCard label{display:block;font-size:11px;color:var(--text-2);margin:7px 0 3px;}
@@ -2279,6 +2282,7 @@
     card.innerHTML =
       '<span class="rail-title">WOP 升级助手 <span class="wop-ver">0.9.5 → 0.9.5+</span></span>' +
       '<div class="wop-conn"><span class="wop-dot"></span><span id="wopConnText">未连接本机助手</span><button type="button" id="wopConnect">连接</button></div>' +
+      '<a class="wop-dl" href="/downloads/wop-upgrade-helper.zip" download>① 还没装？点这里下载本机助手（17 KB）</a>' +
       '<label>连接码（本机启动器黑窗口里）</label><input id="wopToken" type="text" placeholder="8 位连接码">' +
       '<label>游戏目录</label><input id="wopGame" type="text" placeholder="E:\\...\\WarThunderOffline">' +
       '<label>升级包目录</label><input id="wopPack" type="text" placeholder="含 WtSynth.exe 和 .wtpack">' +
