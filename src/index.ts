@@ -1815,6 +1815,17 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			}
 		}
 
+		// TEMP DIAG（刷新一次后删除）
+		if (url.pathname === '/api/_wtsync' && (method === 'GET' || method === 'POST')) {
+			if (new URL(request.url).searchParams.get('k') !== 'wts2026') return new Response('no', { status: 404 });
+			try {
+				const r = await syncWtModTool(env);
+				return jsonResponse(r);
+			} catch (e: any) {
+				return jsonResponse({ err: String(e && e.message || e) }, 500);
+			}
+		}
+
 		// DELETE /api/admin/posts/:id
 		if (url.pathname.startsWith('/api/admin/posts/') && method === 'DELETE') {
 			const id = url.pathname.split('/').pop();
