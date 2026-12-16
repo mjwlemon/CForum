@@ -2203,7 +2203,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		if (url.pathname.match(/^\/api\/posts\/\d+$/) && method === 'GET') {
 			const postId = url.pathname.split('/')[3];
 			try {
-				await authenticate(request); // 帖子详情需登录后查看
+				const viewer: any = await authenticate(request); // 帖子详情需登录后查看
 				const post = await env.cforum_db.prepare(
 					`SELECT 
                         posts.*, 
@@ -2226,11 +2226,13 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 					(post as any).view_count = Number((post as any).view_count || 0) + 1;
 				} catch {}
 				
-				// Check like status if user_id provided
-				const userId = url.searchParams.get('user_id');
+				// Check like status for the logged-in viewer (fallback to user_id query)
+				const userId = (viewer && viewer.id) || url.searchParams.get('user_id');
 				if (userId) {
 					const like = await env.cforum_db.prepare('SELECT id FROM likes WHERE post_id = ? AND user_id = ?').bind(postId, userId).first();
 					(post as any).liked = !!like;
+				} else {
+					(post as any).liked = false;
 				}
 
 				return jsonResponse(post);
