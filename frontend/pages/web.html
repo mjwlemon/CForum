@@ -324,6 +324,9 @@
   .a-btn:active{transform:scale(.97);}
   .a-btn svg{width:16px;height:16px;}
   .a-btn.liked{color:#FF2D55;border-color:rgba(255,45,85,.35);background:rgba(255,45,85,.06);}
+  .a-btn.pop svg{animation:like-pop .34s cubic-bezier(.34,1.7,.5,1)}
+  .c-item.is-pending{opacity:.55}
+  @keyframes like-pop{0%{transform:scale(1)}45%{transform:scale(1.24)}100%{transform:scale(1)}}
   .comments{margin-top:34px;padding-top:22px;border-top:1px solid var(--line-soft);}
   .c-item{display:flex;gap:12px;padding:14px 0;}
   .c-item .avatar{width:30px;height:30px;font-size:12px;}
@@ -1205,7 +1208,6 @@
       return;
     }
     if(act==='seg'){ switchSeg(val); return; }
-    if(act==='like'){ S.liked=!S.liked; render(); return; }
     if(act==='compose'||act==='composeIn'){
       if(act==='composeIn') S.composeBoard=S.board;
       openModal(); return;
@@ -1865,6 +1867,45 @@
     box.innerHTML = h;
   }
 
+  function cmtItemsHtml(){
+    var list = LIVE.comments || [];
+    if(!list.length) return '<div style="font-size:12.5px;color:var(--text-3);padding:6px 0 2px">还没有评论，来写第一条。</div>';
+    var h = '';
+    for(var j=0;j<list.length;j++){
+      var c = list[j];
+      var nm = c.author_name || c.username || '匿名';
+      var hp = huePair(nm);
+      h += '<div class="c-item' + (c.__pending ? ' is-pending' : '') + '"><div class="avatar" style="background:linear-gradient(140deg,hsl(' + hp[0] + ' 78% 60%),hsl(' + hp[1] + ' 74% 50%))">' + esc(nm.slice(0,1).toUpperCase()) + '</div>';
+      h += '<div><span class="c-name">' + esc(nm) + (c.__pending ? ' · 发送中…' : (c.created_at ? ' · ' + ago(c.created_at) : '')) + '</span>';
+      h += '<span class="c-text">' + esc(c.content || '') + '</span></div></div>';
+    }
+    return h;
+  }
+  function paintWebComments(){
+    var p = LIVE.post;
+    var head = document.getElementById('cmtHead');
+    if(head) head.innerHTML = '<span>全部评论' + ((LIVE.comments && LIVE.comments.length) ? '（' + LIVE.comments.length + '）' : '') + '</span>';
+    var box2 = document.getElementById('cmtList');
+    if(box2) box2.innerHTML = cmtItemsHtml();
+    var cb = document.getElementById('cmtBtn');
+    if(cb && p) cb.innerHTML = ico('bubble',16) + '<span>' + Number(p.comment_count || 0) + ' 条评论</span>';
+    if(p && p.id){
+      for(var i=0;i<POSTS.length;i++) if(String(POSTS[i].id) === String(p.id)) POSTS[i].comments = Number(p.comment_count || 0);
+    }
+  }
+  function paintWebLike(pop){
+    var p = LIVE.post; if(!p) return;
+    var btns = document.querySelectorAll('#view .a-actions [data-act="like"]');
+    var liked = !!p.liked, n = Number(p.like_count || 0);
+    for(var i=0;i<btns.length;i++){
+      btns[i].classList.toggle('liked', liked);
+      btns[i].innerHTML = ico('heart',16) + '<span>' + (n > 0 ? (liked ? '已赞 ' : '赞 ') + n : (liked ? '已赞' : '赞')) + '</span>';
+      if(pop){ btns[i].classList.remove('pop'); void btns[i].offsetWidth; btns[i].classList.add('pop'); (function(b){ setTimeout(function(){ b.classList.remove('pop'); }, 360); })(btns[i]); }
+    }
+    if(p.id){
+      for(var k=0;k<POSTS.length;k++) if(String(POSTS[k].id) === String(p.id)){ POSTS[k].likes = n; }
+    }
+  }
   viewPost = function(){
     var p = LIVE.post;
     if(!p || !p.id){
@@ -1892,21 +1933,11 @@
 
     h += '<div class="a-actions">';
     h += '<button class="a-btn ' + (liked ? 'liked' : '') + '" data-act="like">' + ico('heart',16) + '<span>' + (likeN > 0 ? (liked ? '已赞 ' : '赞 ') + likeN : (liked ? '已赞' : '赞')) + '</span></button>';
-    h += '<button class="a-btn">' + ico('bubble',16) + '<span>' + cmtN + ' 条评论</span></button>';
+    h += '<button class="a-btn" id="cmtBtn">' + ico('bubble',16) + '<span>' + cmtN + ' 条评论</span></button>';
     h += '</div>';
 
-    h += '<div class="comments"><div style="font-size:13px;font-weight:650;margin-bottom:10px"><span>全部评论' + (LIVE.comments.length ? '（' + LIVE.comments.length + '）' : '') + '</span></div>';
-    if(!LIVE.comments.length){
-      h += '<div style="font-size:12.5px;color:var(--text-3);padding:6px 0 2px">还没有评论，来写第一条。</div>';
-    }
-    for(var j=0;j<LIVE.comments.length;j++){
-      var c = LIVE.comments[j];
-      var nm = c.author_name || c.username || '匿名';
-      var hp = huePair(nm);
-      h += '<div class="c-item"><div class="avatar" style="background:linear-gradient(140deg,hsl(' + hp[0] + ' 78% 60%),hsl(' + hp[1] + ' 74% 50%))">' + esc(nm.slice(0,1).toUpperCase()) + '</div>';
-      h += '<div><span class="c-name">' + esc(nm) + (c.created_at ? ' · ' + ago(c.created_at) : '') + '</span>';
-      h += '<span class="c-text">' + esc(c.content || '') + '</span></div></div>';
-    }
+    h += '<div class="comments"><div id="cmtHead" style="font-size:13px;font-weight:650;margin-bottom:10px"><span>全部评论' + (LIVE.comments.length ? '（' + LIVE.comments.length + '）' : '') + '</span></div>';
+    h += '<div id="cmtList">' + cmtItemsHtml() + '</div>';
     h += '<div style="display:flex;gap:10px;align-items:flex-end;margin-top:14px">';
     h += '<div class="field" style="flex:1"><textarea id="cmtInput" rows="2" placeholder="' + (ME ? '写下你的评论…' : '登录后可以评论') + '" style="min-height:56px"></textarea></div>';
     h += '<div class="u438 u438-cmt"><button type="button" class="u438-b" id="cSend" data-act="postCmt" data-s="idle"><span class="u438-l">发送</span><i class="u438-sp" aria-hidden="true"></i><svg class="u438-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-9.5"/></svg><i class="u438-ring" aria-hidden="true"></i></button><p class="u438-live" role="status"></p></div>';
@@ -2164,16 +2195,28 @@
     if(act === 'like'){
       e.stopPropagation(); e.preventDefault();
       if(!ME){ toast('请先登录'); return; }
-      var id = S.post;
-      api('/api/posts/' + id + '/like', { method:'POST', body:{} }).then(function(d){
-        if(LIVE.post){
-          var now = !!d.liked;
-          var base = Number(LIVE.post.like_count || 0);
-          LIVE.post.liked = now;
-          LIVE.post.like_count = Math.max(0, base + (now ? 1 : -1));
-          render();
+      var lp = LIVE.post;
+      if(!lp || !lp.id || lp.__liking) return;
+      var prevLiked = !!lp.liked, prevCnt = Number(lp.like_count || 0);
+      var want = !prevLiked;
+      /* 先在本地立刻生效，再后台同步 */
+      lp.liked = want;
+      lp.like_count = Math.max(0, prevCnt + (want ? 1 : -1));
+      lp.__liking = true;
+      paintWebLike(true);
+      api('/api/posts/' + lp.id + '/like', { method:'POST', body:{} }).then(function(d){
+        lp.__liking = false;
+        if(d && typeof d.liked !== 'undefined' && !!d.liked !== lp.liked){
+          lp.like_count = Math.max(0, Number(lp.like_count || 0) + (d.liked ? 1 : -1));
+          lp.liked = !!d.liked;
+          paintWebLike(false);
         }
-      }).catch(function(err){ toast(err.message || '操作失败'); });
+      }).catch(function(err){
+        lp.__liking = false;
+        lp.liked = prevLiked; lp.like_count = prevCnt;
+        paintWebLike(false);
+        toast(err.message || '操作失败');
+      });
       return;
     }
 
@@ -2186,14 +2229,31 @@
       var txt = box ? box.value.trim() : '';
       if(!txt){ if(box) box.focus(); return; }
       if(csend) PB.busy(csend);
-      var cpid = S.post;
-      api('/api/posts/' + cpid + '/comments', { method:'POST', body:{ content: txt } }).then(function(){
-        if(box) box.value = '';
-        if(LIVE.post) LIVE.post.comment_count = Number(LIVE.post.comment_count || 0) + 1;
+      var meU = ME || {};
+      var tmpC = { id: 'tmp-' + Date.now(), author_name: meU.username || '我', username: meU.username || '', content: txt, created_at: new Date().toISOString(), __pending: true };
+      /* 先在本地立刻插入这条评论，再后台提交 */
+      if(!LIVE.comments) LIVE.comments = [];
+      LIVE.comments.push(tmpC);
+      if(LIVE.post) LIVE.post.comment_count = Number(LIVE.post.comment_count || 0) + 1;
+      if(box) box.value = '';
+      paintWebComments();
+      api('/api/posts/' + S.post + '/comments', { method:'POST', body:{ content: txt } }).then(function(resp){
+        var got = resp && (resp.comment || resp);
+        if(got && typeof got === 'object'){
+          if(got.id) tmpC.id = got.id;
+          if(got.created_at) tmpC.created_at = got.created_at;
+          if(got.username){ tmpC.username = got.username; tmpC.author_name = got.username; }
+        }
+        tmpC.__pending = false;
+        paintWebComments();
         if(csend && csend.isConnected) PB.ok(csend);
         toast('评论已发布');
-        setTimeout(function(){ loadPost(cpid); }, csend ? (PB.rm ? 600 : 1000) : 0);
+        setTimeout(function(){ if(csend && csend.isConnected) PB.idle(csend, true); }, csend ? (PB.rm ? 600 : 1000) : 0);
       }).catch(function(err){
+        LIVE.comments = (LIVE.comments || []).filter(function(x){ return x !== tmpC; });
+        if(LIVE.post) LIVE.post.comment_count = Math.max(0, Number(LIVE.post.comment_count || 0) - 1);
+        if(box && !box.value) box.value = txt;
+        paintWebComments();
         if(csend && csend.isConnected) PB.idle(csend, false);
         toast(err.message || '发布失败');
       });
@@ -2209,16 +2269,34 @@
       if(!title){ if(t){ t.parentElement.style.borderColor = 'rgba(255,59,48,.6)'; setTimeout(function(){ t.parentElement.style.borderColor=''; },1100); t.focus(); } return; }
       if(!ME){ toast('请先登录'); closeModal(); return; }
       if(pb) PB.busy(pb);
-      api('/api/posts', { method:'POST', body:{ title: title, content: content || title, category_id: S.composeBoard || null, space: S.space } })
-        .then(function(){
+      var pBoard = S.composeBoard || null;
+      var pBody = content || title;
+      api('/api/posts', { method:'POST', body:{ title: title, content: pBody, category_id: pBoard, space: S.space } })
+        .then(function(resp){
           if(t) t.value = ''; if(body) body.value = '';
+          var sp = resp && (resp.post || resp) || {};
+          var nid = sp.id || ('tmp-' + Date.now());
+          var bn = boardById(pBoard);
+          var rawNew = {
+            id: nid, title: title, content: pBody, category_id: pBoard, category_name: bn ? bn.name : '未分类',
+            author_name: (ME && ME.username) || '我', author_avatar: (ME && ME.avatar_url) || '',
+            created_at: sp.created_at || new Date().toISOString(),
+            like_count: 0, comment_count: 0, view_count: 0, is_pinned: 0
+          };
+          /* 先把新帖放进本地列表：回首页立刻可见，不等网络刷新 */
+          LIVE.allPosts = [rawNew].concat(LIVE.allPosts || []);
+          POSTS = [mapPost(rawNew)].concat(POSTS.filter(function(x){ return String(x.id) !== String(nid); }));
+          LIVE.posts = POSTS;
+          LIVE.total = Number(LIVE.total || 0) + 1;
+          countByCat();
           if(pb) PB.ok(pb);
           toast('发布成功');
           setTimeout(function(){
             closeModal();
             if(pb) PB.idle(pb, true);
-            S.route = 'home'; syncHash();
-            loadPosts().then(function(){ render(); });
+            S.route = 'home'; S.seg = 0;
+            syncHash(); render();
+            loadPosts();   /* 后台静默同步，不闪骨架 */
           }, PB.rm ? 600 : 1000);
         }).catch(function(err){
           if(pb) PB.idle(pb, false);

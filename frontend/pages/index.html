@@ -238,6 +238,9 @@
   .d-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:var(--card);color:var(--text);font-family:inherit;font-size:14px;font-weight:600;padding:13px;border-radius:16px;box-shadow:var(--card-shadow);cursor:pointer;transition:transform .2s,color .2s;}
   .d-btn:active{transform:scale(.96);}
   .d-btn.liked{color:#FF2D55;}
+  .d-btn.pop svg{animation:like-pop .34s cubic-bezier(.34,1.7,.5,1)}
+  .comment.is-pending{opacity:.55}
+  @keyframes like-pop{0%{transform:scale(1)}45%{transform:scale(1.24)}100%{transform:scale(1)}}
   /* 管理员：帖子管理 */
   .ad-bar{display:flex;justify-content:flex-end;margin:-10px 0 12px;}
   .ad-btn{border:0;background:var(--fill);color:var(--accent);font-family:inherit;font-size:13px;font-weight:650;padding:8px 14px;border-radius:12px;cursor:pointer;}
@@ -944,7 +947,7 @@
   async function loadPosts(append){
     if(S.loading) return;
     S.loading = true; S.err = null;
-    if(!append){ S.offset = 0; S.posts = []; paintPosts(); }
+    if(!append){ S.offset = 0; if(!S.posts.length) paintPosts(); }
     var qs = '?limit=15&offset='+S.offset+'&sort_by='+encodeURIComponent(S.sort)+'&space='+encodeURIComponent(S.space);
     if(S.q) qs += '&q='+encodeURIComponent(S.q);
     try{
@@ -1337,11 +1340,11 @@
     var h = '';
     for(var i=0;i<S.comments.length;i++){
       var c = S.comments[i];
-      h += '<div class="comment">';
+      h += '<div class="comment'+(c.__pending?' is-pending':'')+'">';
       h += '<div class="avatar" style="'+avStyle(c.username)+'">'+esc(initials(c.username))+'</div>';
       h += '<div class="c-body"><span class="c-name">'+esc(c.username||'匿名')+'</span>';
       h += '<span class="c-text">'+txt(c.content)+'</span>';
-      h += '<span class="c-time">'+ago(c.created_at)+'</span></div></div>';
+      h += '<span class="c-time">'+(c.__pending?'发送中…':ago(c.created_at))+'</span></div></div>';
     }
     return h;
   }
@@ -1375,6 +1378,29 @@
     }
     var box = document.getElementById('cList');
     if(box) box.innerHTML = commentsHtml();
+  }
+
+  function paintLike(p, pop){
+    var btn = document.getElementById('likeBtn');
+    if(!btn || !p) return;
+    btn.classList.toggle('liked', !!p.liked);
+    btn.innerHTML = ico('heart',18) + '<span>' + (p.liked?'已赞 ':'赞 ') + num(p.like_count) + '</span>';
+    if(pop){ btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); setTimeout(function(){ btn.classList.remove('pop'); }, 360); }
+  }
+  function syncPostStat(pid, st){
+    for(var i=0;i<(S.posts||[]).length;i++){
+      if(String(S.posts[i].id) === String(pid)){
+        if(typeof st.like_count !== 'undefined') S.posts[i].like_count = st.like_count;
+        if(typeof st.liked !== 'undefined') S.posts[i].liked = st.liked;
+        if(typeof st.comment_count !== 'undefined') S.posts[i].comment_count = st.comment_count;
+      }
+    }
+  }
+  function boxCtl(){
+    var cbox = document.getElementById('cList');
+    if(cbox) cbox.innerHTML = commentsHtml();
+    var db = document.querySelector('.d-btn[data-act="toComment"]');
+    if(db && S.post) db.innerHTML = ico('bubble',18) + '<span>' + num(S.post.comment_count) + ' 评论</span>';
   }
 
   /* ===== 视图：发帖 ===== */
@@ -1761,18 +1787,32 @@
     if(act === 'like'){
       if(!token()){ needLogin(); return; }
       var pid = val;
+      var lp = (S.post && String(S.post.id) === String(pid)) ? S.post : null;
+      if(!lp || lp.__liking) return;
+      var prevLiked = !!lp.liked, prevCnt = Number(lp.like_count||0);
+      var wantLike = !prevLiked;
+      /* 先在本地立刻生效，再后台同步 */
+      lp.liked = wantLike;
+      lp.like_count = Math.max(0, prevCnt + (wantLike ? 1 : -1));
+      lp.__liking = true;
+      paintLike(lp, true);
+      syncPostStat(pid, {liked: lp.liked, like_count: lp.like_count});
       api('/api/posts/' + pid + '/like', {method:'POST'}).then(function(d){
-        var liked = !!(d && d.liked);
-        if(S.post && String(S.post.id) === String(pid)){
-          S.post.liked = liked;
-          S.post.like_count = Math.max(0, Number(S.post.like_count||0) + (liked ? 1 : -1));
-          var btn = document.getElementById('likeBtn');
-          if(btn){
-            btn.classList.toggle('liked', liked);
-            btn.innerHTML = ico('heart',18) + '<span>' + (liked?'已赞 ':'赞 ') + num(S.post.like_count) + '</span>';
+        lp.__liking = false;
+        if(d && typeof d.liked !== 'undefined'){
+          var srv = !!d.liked;
+          if(srv !== lp.liked){
+            lp.like_count = Math.max(0, Number(lp.like_count||0) + (srv ? 1 : -1));
+            lp.liked = srv;
+            paintLike(lp, false);
+            syncPostStat(pid, {liked: lp.liked, like_count: lp.like_count});
           }
         }
       }).catch(function(err){
+        lp.__liking = false;
+        lp.liked = prevLiked; lp.like_count = prevCnt;
+        paintLike(lp, false);
+        syncPostStat(pid, {liked: lp.liked, like_count: lp.like_count});
         if(err.auth) needLogin();
         else toast(err.message || '操作失败');
       });
@@ -1797,18 +1837,33 @@
       if(!v){ t.focus(); return; }
       var pid2 = val;
       if(csend) PB.busy(csend);
-      api('/api/posts/' + pid2 + '/comments', {method:'POST', body:{content:v}}).then(function(){
-        t.value = '';
+      var meU = currentUser() || {};
+      var tmpC = { id: 'tmp-' + Date.now(), username: meU.username || '我', content: v, created_at: new Date().toISOString(), __pending: true };
+      /* 先在本地立刻插入这条评论，再后台提交 */
+      if(!S.comments) S.comments = [];
+      S.comments.push(tmpC);
+      if(S.post && String(S.post.id) === String(pid2)) S.post.comment_count = Number(S.post.comment_count||0) + 1;
+      syncPostStat(pid2, { comment_count: S.post ? S.post.comment_count : undefined });
+      t.value = '';
+      boxCtl();
+      api('/api/posts/' + pid2 + '/comments', {method:'POST', body:{content:v}}).then(function(resp){
+        var got = resp && (resp.comment || resp);
+        if(got && typeof got === 'object'){
+          if(got.id) tmpC.id = got.id;
+          if(got.created_at) tmpC.created_at = got.created_at;
+          if(got.username){ tmpC.username = got.username; }
+        }
+        tmpC.__pending = false;
+        boxCtl();
         if(csend && csend.isConnected) PB.ok(csend);
         toast('评论已发布');
-        if(S.post) S.post.comment_count = Number(S.post.comment_count||0) + 1;
-        var btn = document.querySelector('.d-btn[data-act="toComment"]');
-        if(btn && S.post) btn.innerHTML = ico('bubble',18) + '<span>' + num(S.post.comment_count) + ' 评论</span>';
-        setTimeout(function(){
-          if(csend && csend.isConnected) PB.idle(csend, true);
-          loadComments(pid2);
-        }, csend ? (PB.rm ? 600 : 1000) : 0);
+        setTimeout(function(){ if(csend && csend.isConnected) PB.idle(csend, true); }, csend ? (PB.rm ? 600 : 1000) : 0);
       }).catch(function(err){
+        S.comments = (S.comments || []).filter(function(x){ return x !== tmpC; });
+        if(S.post && String(S.post.id) === String(pid2)) S.post.comment_count = Math.max(0, Number(S.post.comment_count||0) - 1);
+        syncPostStat(pid2, { comment_count: S.post ? S.post.comment_count : undefined });
+        if(!t.value) t.value = v;
+        boxCtl();
         if(csend && csend.isConnected) PB.idle(csend, false);
         if(err.auth) needLogin();
         else toast(err.message || '评论失败');
@@ -1846,18 +1901,35 @@
         return;
       }
       if(send) PB.busy(send);
+      var pTitle = ti.value.trim(), pBody = bo.value.trim(), pCat = S.pickCat || null;
       api('/api/posts', {method:'POST', body:{
-        title: ti.value.trim(),
-        content: bo.value.trim(),
-        category_id: S.pickCat || null,
+        title: pTitle,
+        content: pBody,
+        category_id: pCat,
         space: S.space
-      }}).then(function(){
+      }}).then(function(resp){
+        var sp = resp && (resp.post || resp) || {};
+        var nid = sp.id || ('tmp-' + Date.now());
+        var catObj = catById(pCat);
+        var meU = currentUser() || {};
+        var np = {
+          id: nid, title: pTitle, content: pBody,
+          category_id: pCat, category_name: (catObj && catObj.name) || '未分类',
+          author_name: meU.username || '我', author_avatar: meU.avatar_url || '',
+          username: meU.username || '', created_at: sp.created_at || new Date().toISOString(),
+          like_count: 0, comment_count: 0, view_count: 0, is_pinned: 0, liked: false
+        };
+        /* 先把新帖放进本地列表：回首页立刻可见，不等网络刷新 */
+        S.posts = [np].concat((S.posts || []).filter(function(x){ return String(x.id) !== String(nid); }));
+        S.total = Number(S.total || 0) + 1;
+        S.offset = S.posts.length;
         if(send && send.isConnected) PB.ok(send);
         toast('发布成功');
         setTimeout(function(){
-          location.hash = '#/';
           S.sort = 'time';
-          setTimeout(function(){ loadPosts(false); }, 60);
+          if(location.hash === '#/' || location.hash === ''){ route(); }
+          else location.hash = '#/';
+          /* 后台静默同步，不闪骨架 */
         }, send ? (PB.rm ? 600 : 1000) : 0);
       }).catch(function(err){
         if(send && send.isConnected) PB.idle(send, false);
