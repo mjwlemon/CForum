@@ -302,10 +302,67 @@
   .ad-warn{font-size:13px;line-height:1.65;color:var(--text-2);margin:2px 2px 16px;}
   .ad-danger{background:#FF3B30 !important;}
   /* 上传 */
-  .up-bar{display:flex;align-items:center;gap:10px;padding:0 4px 12px;}
-  .up-btn{border:0;background:var(--fill);color:var(--accent);font-family:inherit;font-size:13.5px;font-weight:650;padding:10px 16px;border-radius:13px;cursor:pointer;flex:0 0 auto;}
-  .up-btn:active{transform:scale(.97);}
-  .up-stat{font-size:12px;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  /* ===== 文件上传 · Lucian UX/UI #432（尺寸自适应） ===== */
+  .u432{position:relative;width:100%;margin:2px 0 10px;}
+  .u432-dz{position:relative;width:100%;min-height:96px;padding:12px 14px;border-radius:18px;display:grid;place-items:center;background:var(--fill);cursor:pointer;transform:scale(var(--k,1));transition:background-color .25s cubic-bezier(.2,.8,.2,1),transform .5s cubic-bezier(.3,1.5,.5,1);-webkit-tap-highlight-color:transparent;}
+  .u432-dz::before{content:"";position:absolute;inset:0;border-radius:inherit;border:1.5px dashed var(--sep);transition:border-color .25s cubic-bezier(.2,.8,.2,1);pointer-events:none;}
+  .u432-dz:hover::before{border-color:var(--text-3);}
+  .u432.is-drag .u432-dz{--k:1.015;background:var(--accent-soft);}
+  .u432.is-drag .u432-dz::before{border-style:solid;border-color:var(--accent);}
+  .u432-dz:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+  .u432-idle,.u432-up{grid-area:1/1;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;max-width:100%;}
+  .u432-idle{transition:opacity .25s cubic-bezier(.2,.8,.2,1),transform .45s cubic-bezier(.3,1.5,.5,1);}
+  .u432.is-up .u432-idle{opacity:0;transform:scale(.85);pointer-events:none;}
+  .u432-ar{width:42px;height:42px;margin-bottom:8px;border-radius:14px;display:grid;place-items:center;background:var(--card);box-shadow:0 0 0 1px var(--sep),0 10px 22px -14px rgba(0,0,0,.28);color:var(--text-2);animation:u432-bob 2.6s ease-in-out infinite;transition:color .2s,transform .4s cubic-bezier(.3,1.6,.5,1);}
+  .u432-ar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  @keyframes u432-bob{50%{transform:translateY(-4px)}}
+  .u432.is-drag .u432-ar{color:var(--accent);animation:none;transform:translateY(-6px) scale(1.08);}
+  .u432-idle b{font-size:14px;font-weight:650;letter-spacing:-.015em;color:var(--text);}
+  .u432-idle b+b{display:none;color:var(--accent);}
+  .u432.is-drag .u432-idle b:first-of-type{display:none;}
+  .u432.is-drag .u432-idle b+b{display:block;}
+  .u432-idle small{margin-top:4px;font-size:12px;color:var(--text-3);}
+  .u432-br{padding:0;border:0;background:none;font-family:inherit;font-size:inherit;font-weight:650;color:var(--accent);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--accent-soft);cursor:pointer;}
+  .u432-up{opacity:0;pointer-events:none;transition:opacity .25s cubic-bezier(.2,.8,.2,1);}
+  .u432.is-up .u432-up{opacity:1;}
+  .u432.is-out .u432-up{opacity:0;transform:translateY(8px) scale(.94);transition:opacity .3s cubic-bezier(.2,.8,.2,1),transform .35s cubic-bezier(.2,.8,.2,1);}
+  .u432-st{position:relative;width:70px;height:70px;display:grid;place-items:center;}
+  .u432-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);}
+  .u432-ring circle{fill:none;stroke-width:4;stroke-linecap:round;}
+  .u432-ring .tk{stroke:var(--sep);}
+  .u432-ring .pg{stroke:var(--accent);stroke-dasharray:289;stroke-dashoffset:289;transition:stroke .3s cubic-bezier(.2,.8,.2,1);}
+  .u432.is-done .u432-ring .pg{stroke:#30B07E;}
+  .u432-doc{width:32px;height:40px;overflow:visible;}
+  .u432.is-up .u432-doc{animation:u432-drop .75s cubic-bezier(.3,1.2,.5,1) both;}
+  @keyframes u432-drop{0%{transform:translateY(-56px) rotate(-14deg);opacity:0}45%{transform:translateY(4px) rotate(2deg) scale(1.06,.9);opacity:1}65%{transform:translateY(-3px) scale(.98,1.03)}100%{transform:none}}
+  .u432-doc .pp{fill:var(--card);stroke:var(--sep);stroke-width:1.4;}
+  .u432-doc .fd{fill:var(--fill);}
+  .u432-doc .ln{fill:var(--sep);}
+  .u432-doc .tg{fill:var(--c,#E5484D);}
+  .u432-doc text{font:800 8.5px/1 system-ui,sans-serif;fill:#fff;letter-spacing:.02em;}
+  .u432-ok{position:absolute;right:7px;bottom:4px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#119C72;color:#fff;box-shadow:0 0 0 2.5px var(--card),0 6px 14px -6px rgba(17,156,114,.6);opacity:0;transform:scale(.2);}
+  .u432-ok svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;}
+  .u432.is-done .u432-ok{opacity:1;transform:none;transition:opacity .15s,transform .55s cubic-bezier(.3,1.9,.5,1);}
+  .u432-nm{margin:6px 0 0;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);}
+  .u432-nm small{font-weight:500;color:var(--text-3);}
+  .u432.is-err .u432-nm small{color:#FF3B30;}
+  .u432-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;}
+  .u432-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+  @media (max-width:420px){
+    .u432-dz{min-height:88px;padding:10px 10px;border-radius:16px;}
+    .u432-idle small{font-size:11.5px;}
+    .u432-nm{font-size:12px;}
+    .u432-st{width:64px;height:64px;}
+    .u432-doc{width:29px;height:36px;}
+  }
+  @media (max-width:340px){
+    .u432-idle small{font-size:11px;}
+    .u432-ar{width:38px;height:38px;margin-bottom:6px;}
+    .u432-ar svg{width:18px;height:18px;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .u432 *{animation-duration:.001ms!important;transition-duration:.001ms!important;}
+  }
   .comment{display:flex;gap:11px;padding:14px 0;border-top:.5px solid var(--sep);}
   .comment .avatar{width:30px;height:30px;font-size:12px;}
   .c-body{flex:1;min-width:0;}
@@ -1193,7 +1250,11 @@
         xhr.setRequestHeader('X-Timestamp', String(Math.floor(Date.now()/1000)));
         xhr.setRequestHeader('X-Nonce', (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
         xhr.upload.onprogress = function(ev){
-          if(ev.lengthComputable) upStat('上传中 ' + idx + '/' + total + ' · ' + Math.min(99, Math.round(ev.loaded/ev.total*100)) + '%');
+          if(ev.lengthComputable){
+            var _pc = Math.min(99, Math.round(ev.loaded/ev.total*100));
+            upStat('上传中 ' + idx + '/' + total + ' · ' + _pc + '%');
+            try{ U432.progress(_pc); }catch(e0){}
+          }
         };
         xhr.onload = function(){
           var d = null;
@@ -1232,15 +1293,20 @@
   function handleFiles(list){
     if(!list || !list.length) return;
     var hadTk = false; try{ hadTk = !!localStorage.getItem('token'); }catch(e0){}
-    if(!token()){ needLogin((window.__AUTH_EXPIRED || hadTk) ? '登录已过期，请重新登录' : '请先登录'); return; }
+    if(!token()){
+      var _m0 = (window.__AUTH_EXPIRED || hadTk) ? '登录已过期，请重新登录' : '请先登录';
+      needLogin(_m0); toast(_m0); try{ U432.error((list[0] && list[0].name) || '文件', _m0); }catch(e0){}
+      return;
+    }
     if(UP.busy){ toast('上一批还在上传，稍等一下'); return; }
     UP.busy = true;
     var files = [];
     for(var i=0;i<list.length;i++) files.push(list[i]);
-    var okN = 0, failN = 0;
+    var okN = 0, failN = 0, lastOk = null, lastErr = null;
     var chain = Promise.resolve();
     files.forEach(function(f, i){
       chain = chain.then(function(){
+        try{ U432.start(f.name || '文件'); }catch(e0){}
         upStat('上传中 ' + (i+1) + '/' + files.length + ' …');
         return uploadOne(f, i+1, files.length).then(function(r){
           var nm = r.data.name || f.name || '文件';
@@ -1250,16 +1316,19 @@
             insertSnippet('📎 [' + nm + '（' + fmtSize(r.data.size || f.size) + '）](' + r.data.url + '?download=' + encodeURIComponent(nm) + ')');
           }
           okN++;
+          lastOk = { name:r.data.name || f.name || '文件', size:r.data.size || f.size };
         }).catch(function(err){
           failN++;
+          lastErr = { name:f.name || '文件', msg:err.message || '上传失败' };
           upStat(err.message || '上传失败', true);
         });
       });
     });
     chain.then(function(){
       UP.busy = false;
-      if(okN && !failN){ upStat('已插入 ' + okN + ' 个文件'); toast('上传完成，已插入正文'); }
-      else if(okN && failN){ upStat('成功 ' + okN + '，失败 ' + failN, true); }
+      if(okN && !failN){ upStat('已插入 ' + okN + ' 个文件'); toast('上传完成，已插入正文'); if(lastOk) U432.done(lastOk.name, lastOk.size); }
+      else if(okN && failN){ upStat('成功 ' + okN + '，失败 ' + failN, true); U432.error(lastErr ? lastErr.name : '文件', '部分文件上传失败'); }
+      else { U432.error(lastErr ? lastErr.name : '文件', lastErr ? lastErr.msg : '上传失败'); }
       setTimeout(function(){ if(!UP.busy) upStat(''); }, 5000);
     });
   }
@@ -1286,6 +1355,107 @@
       t.value = '';
     }
   });
+
+  /* ===== 文件上传组件 · Lucian UX/UI #432（拖放 / 进度环 / 完成态，尺寸自适应） ===== */
+  var U432 = (function(){
+    var COL = { pdf:'#E5484D', png:'#8E4EC6', jpg:'#0090FF', jpeg:'#0090FF', gif:'#0090FF', webp:'#0090FF', svg:'#B5651D', doc:'#2B63D9', docx:'#2B63D9', xls:'#119C72', xlsx:'#119C72', ppt:'#D6731E', pptx:'#D6731E', zip:'#C27A12', rar:'#C27A12', '7z':'#C27A12', txt:'#6B7280', md:'#6B7280' };
+    var timer = 0;
+    function esc2(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    function fmt(b){ b = Number(b || 0); return b < 1048576 ? Math.max(1, Math.round(b/1024)) + 'KB' : (b/1048576).toFixed(1) + 'MB'; }
+    function pickRoot(){
+      var list = document.querySelectorAll('.u432');
+      for(var i=list.length-1;i>=0;i--){ if(list[i].offsetParent !== null) return list[i]; }
+      return list[list.length-1] || null;
+    }
+    function parts(r){
+      return { nm:r.querySelector('.u432-nm'), tag:r.querySelector('.u432-doc .tg'), tagT:r.querySelector('.u432-doc text'), ring:r.querySelector('.u432-ring .pg'), live:r.querySelector('.u432-live') };
+    }
+    function ensure(){
+      var r = pickRoot(); if(!r) return null;
+      clearTimeout(timer);
+      r.classList.remove('is-done','is-out','is-err','is-drag');
+      r.classList.add('is-up');
+      return r;
+    }
+    function setExt(p, name){
+      var ext = (/\.([a-z0-9]+)$/i.exec(name || '') || [, 'file'])[1].toLowerCase();
+      if(p.tag) p.tag.style.setProperty('--c', COL[ext] || '#6B7280');
+      if(p.tagT) p.tagT.textContent = ext.slice(0, 4).toUpperCase();
+    }
+    function setPct(p, pct){
+      var k = Math.max(0, Math.min(100, Number(pct) || 0));
+      if(p.ring) p.ring.style.strokeDashoffset = (289 * (1 - k/100)).toFixed(1);
+      var sm = p.nm && p.nm.querySelector('small'); if(sm) sm.textContent = '· ' + Math.round(k) + '%';
+    }
+    function start(name){
+      var r = ensure(); if(!r) return;
+      var p = parts(r); setExt(p, name);
+      if(p.nm) p.nm.innerHTML = esc2(name || '文件') + ' <small>· 0%</small>';
+      if(p.ring) p.ring.style.strokeDashoffset = '289';
+    }
+    function progress(pct){
+      var r = pickRoot(); if(!r || !r.classList.contains('is-up')) return;
+      setPct(parts(r), pct);
+    }
+    function done(name, bytes){
+      var r = ensure(); if(!r) return;
+      var p = parts(r); if(name) setExt(p, name);
+      setPct(p, 100);
+      if(p.nm) p.nm.innerHTML = esc2(name || '文件') + ' <small>· ' + fmt(bytes) + '</small>';
+      r.classList.add('is-done');
+      if(p.live) p.live.textContent = (name || '文件') + ' 上传成功';
+      timer = setTimeout(function(){ r.classList.add('is-out'); timer = setTimeout(function(){ if(r.isConnected) r.classList.remove('is-up','is-done','is-out','is-err','is-drag'); }, 360); }, 1900);
+    }
+    function error(name, msg){
+      var r = ensure(); if(!r) return;
+      var p = parts(r); if(name) setExt(p, name);
+      setPct(p, 18);
+      if(p.nm) p.nm.innerHTML = esc2(name || '文件') + ' <small>· ' + esc2(msg || '上传失败') + '</small>';
+      r.classList.add('is-err');
+      if(p.live) p.live.textContent = msg || '上传失败';
+      timer = setTimeout(function(){ r.classList.add('is-out'); timer = setTimeout(function(){ if(r.isConnected) r.classList.remove('is-up','is-done','is-out','is-err','is-drag'); }, 360); }, 2200);
+    }
+    document.addEventListener('click', function(e){
+      var dz = e.target && e.target.closest ? e.target.closest('.u432-dz') : null;
+      if(!dz) return;
+      var root = dz.closest('.u432'); var file = root && root.querySelector('.u432-file');
+      if(file){ file.click(); }
+    });
+    document.addEventListener('keydown', function(e){
+      if(e.key !== 'Enter' && e.key !== ' ') return;
+      var dz = e.target && e.target.closest ? e.target.closest('.u432-dz') : null;
+      if(!dz || e.target !== dz) return;
+      e.preventDefault();
+      var root = dz.closest('.u432'); var file = root && root.querySelector('.u432-file');
+      if(file) file.click();
+    });
+    document.addEventListener('change', function(e){
+      var t = e.target;
+      if(t && t.classList && t.classList.contains('u432-file')){
+        handleFiles(t.files);
+        t.value = '';
+      }
+    });
+    document.addEventListener('dragenter', function(e){
+      var dz = e.target && e.target.closest ? e.target.closest('.u432-dz') : null; if(!dz) return;
+      e.preventDefault(); var r = dz.closest('.u432'); r.__d = (r.__d || 0) + 1; r.classList.add('is-drag');
+    });
+    document.addEventListener('dragover', function(e){
+      var dz = e.target && e.target.closest ? e.target.closest('.u432-dz') : null; if(!dz) return;
+      e.preventDefault(); if(e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    });
+    document.addEventListener('dragleave', function(e){
+      var dz = e.target && e.target.closest ? e.target.closest('.u432-dz') : null; if(!dz) return;
+      var r = dz.closest('.u432'); r.__d = Math.max(0, (r.__d || 0) - 1); if(!r.__d) r.classList.remove('is-drag');
+    });
+    document.addEventListener('drop', function(e){
+      var dz = e.target && e.target.closest ? e.target.closest('.u432-dz') : null; if(!dz) return;
+      e.preventDefault(); var r = dz.closest('.u432'); r.__d = 0; r.classList.remove('is-drag');
+      if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    });
+    return { start:start, progress:progress, done:done, error:error };
+  })();
+
 
   /* ===== 管理员：帖子管理 ===== */
   var ADM = { mode:'menu', cat:null };
@@ -1334,7 +1504,7 @@
         h += '<button data-act="apPickCat" data-val="'+cs2[j].id+'" class="'+(Number(ADM.cat)===Number(cs2[j].id)?'on':'')+'">'+esc(cs2[j].name)+'</button>';
       }
       h += '</div><div style="height:12px"></div>';
-      h += '<div class="up-bar"><button class="up-btn" data-act="pickFile">＋ 图片 / 文件</button><span class="up-stat" id="upStat">图片 ≤2MB，文件 ≤50MB</span></div>';
+      h += '<div class="u432"><div class="u432-dz" tabindex="0" role="button" aria-label="上传文件"><div class="u432-idle"><span class="u432-ar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V5M7 9.5 12 4.5l5 5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/></svg></span><b>拖放文件到这里</b><b aria-hidden="true">松手上传</b><small>或<button type="button" class="u432-br" tabindex="-1">浏览文件</button> · 图片 ≤2MB / 文件 ≤50MB</small></div><div class="u432-up" aria-hidden="true"><div class="u432-st"><svg class="u432-ring" viewBox="0 0 100 100"><circle class="tk" cx="50" cy="50" r="46"/><circle class="pg" cx="50" cy="50" r="46"/></svg><svg class="u432-doc" viewBox="0 0 50 62"><path class="pp" d="M6 1h26l15 15v39a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6V7a6 6 0 0 1 6-6z"/><path class="fd" d="M32 1v10a5 5 0 0 0 5 5h10z"/><rect class="ln" x="9" y="22" width="24" height="3" rx="1.5"/><rect class="ln" x="9" y="29" width="30" height="3" rx="1.5"/><rect class="tg" x="-4" y="40" width="28" height="14" rx="3.5"/><text x="10" y="50" text-anchor="middle">PDF</text></svg><span class="u432-ok"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></div><p class="u432-nm"></p></div></div><input class="u432-file" type="file" tabindex="-1" aria-hidden="true" multiple><p class="u432-live" role="status"></p></div>';
       h += '<button class="primary" data-act="apSave">保存修改</button>';
       h += '<div style="height:12px"></div></div>';
     } else if(ADM.mode === 'del'){
@@ -1490,7 +1660,7 @@
       }
     }
     h += '</div>';
-    h += '<div class="up-bar"><button class="up-btn" data-act="pickFile">＋ 图片 / 文件</button><span class="up-stat" id="upStat">图片 ≤2MB，文件 ≤50MB</span></div>';
+    h += '<div class="u432"><div class="u432-dz" tabindex="0" role="button" aria-label="上传文件"><div class="u432-idle"><span class="u432-ar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V5M7 9.5 12 4.5l5 5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/></svg></span><b>拖放文件到这里</b><b aria-hidden="true">松手上传</b><small>或<button type="button" class="u432-br" tabindex="-1">浏览文件</button> · 图片 ≤2MB / 文件 ≤50MB</small></div><div class="u432-up" aria-hidden="true"><div class="u432-st"><svg class="u432-ring" viewBox="0 0 100 100"><circle class="tk" cx="50" cy="50" r="46"/><circle class="pg" cx="50" cy="50" r="46"/></svg><svg class="u432-doc" viewBox="0 0 50 62"><path class="pp" d="M6 1h26l15 15v39a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6V7a6 6 0 0 1 6-6z"/><path class="fd" d="M32 1v10a5 5 0 0 0 5 5h10z"/><rect class="ln" x="9" y="22" width="24" height="3" rx="1.5"/><rect class="ln" x="9" y="29" width="30" height="3" rx="1.5"/><rect class="tg" x="-4" y="40" width="28" height="14" rx="3.5"/><text x="10" y="50" text-anchor="middle">PDF</text></svg><span class="u432-ok"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span></div><p class="u432-nm"></p></div></div><input class="u432-file" type="file" tabindex="-1" aria-hidden="true" multiple><p class="u432-live" role="status"></p></div>';
     h += '<div style="height:8px"></div>';
     h += '<div class="u438 u438-post"><button type="button" class="u438-b" id="fSend" data-act="publish" data-s="idle"><span class="u438-l">发布</span><i class="u438-sp" aria-hidden="true"></i><svg class="u438-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-9.5"/></svg><i class="u438-ring" aria-hidden="true"></i></button><p class="u438-live" role="status"></p></div>';
     h += '<div style="height:26px"></div></div>';
