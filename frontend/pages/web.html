@@ -1933,7 +1933,6 @@
 
     h += '<div class="a-actions">';
     h += '<button class="a-btn ' + (liked ? 'liked' : '') + '" data-act="like">' + ico('heart',16) + '<span>' + (likeN > 0 ? (liked ? '已赞 ' : '赞 ') + likeN : (liked ? '已赞' : '赞')) + '</span></button>';
-    h += '<button class="a-btn" id="cmtBtn">' + ico('bubble',16) + '<span>' + cmtN + ' 条评论</span></button>';
     h += '</div>';
 
     h += '<div class="comments"><div id="cmtHead" style="font-size:13px;font-weight:650;margin-bottom:10px"><span>全部评论' + (LIVE.comments.length ? '（' + LIVE.comments.length + '）' : '') + '</span></div>';
