@@ -473,6 +473,7 @@
   html[data-theme="dark"] .u438{--ux-shadow:rgba(0,0,0,.55)}
   .u438-post{justify-content:center;margin:14px 0 0}
   .u438-foot{margin:0}
+  .u438-cmt{margin:0 0 10px}
   .u438-b{--w:auto;position:relative;width:var(--w);height:48px;padding:0;border:0;border-radius:24px;background:var(--ux-accent);color:var(--ux-accent-ink);font-family:inherit;font-size:15px;font-weight:650;letter-spacing:-.01em;box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 10px 24px -12px var(--ux-accent),0 2px 4px -2px var(--ux-shadow);cursor:pointer;transform:scale(var(--k,1));transition:width .46s cubic-bezier(.65,0,.35,1),background-color .35s var(--ux-ease),box-shadow .3s var(--ux-ease),transform .5s cubic-bezier(.34,1.7,.5,1)}
   .u438-b:hover{--k:1.02}
   .u438-b.is-down{--k:.93;transition:width .46s cubic-bezier(.65,0,.35,1),background-color .35s var(--ux-ease),box-shadow .3s var(--ux-ease),transform .12s var(--ux-ease)}
@@ -1908,7 +1909,7 @@
     }
     h += '<div style="display:flex;gap:10px;align-items:flex-end;margin-top:14px">';
     h += '<div class="field" style="flex:1"><textarea id="cmtInput" rows="2" placeholder="' + (ME ? '写下你的评论…' : '登录后可以评论') + '" style="min-height:56px"></textarea></div>';
-    h += '<button class="btn-primary" data-act="postCmt" style="width:auto;padding:0 16px;height:36px;margin-bottom:2px"><span>发送</span></button>';
+    h += '<div class="u438 u438-cmt"><button type="button" class="u438-b" id="cSend" data-act="postCmt" data-s="idle"><span class="u438-l">发送</span><i class="u438-sp" aria-hidden="true"></i><svg class="u438-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-9.5"/></svg><i class="u438-ring" aria-hidden="true"></i></button><p class="u438-live" role="status"></p></div>';
     h += '</div>';
     h += '</div></article>';
     return h;
@@ -2178,16 +2179,24 @@
 
     if(act === 'postCmt'){
       e.stopPropagation(); e.preventDefault();
+      var csend = document.getElementById('cSend');
+      if(csend && csend.getAttribute('data-s') !== 'idle') return;
       if(!ME){ toast('请先登录'); return; }
       var box = document.getElementById('cmtInput');
       var txt = box ? box.value.trim() : '';
       if(!txt){ if(box) box.focus(); return; }
-      api('/api/posts/' + S.post + '/comments', { method:'POST', body:{ content: txt } }).then(function(){
+      if(csend) PB.busy(csend);
+      var cpid = S.post;
+      api('/api/posts/' + cpid + '/comments', { method:'POST', body:{ content: txt } }).then(function(){
         if(box) box.value = '';
         if(LIVE.post) LIVE.post.comment_count = Number(LIVE.post.comment_count || 0) + 1;
+        if(csend && csend.isConnected) PB.ok(csend);
         toast('评论已发布');
-        return loadPost(S.post);
-      }).catch(function(err){ toast(err.message || '发布失败'); });
+        setTimeout(function(){ loadPost(cpid); }, csend ? (PB.rm ? 600 : 1000) : 0);
+      }).catch(function(err){
+        if(csend && csend.isConnected) PB.idle(csend, false);
+        toast(err.message || '发布失败');
+      });
       return;
     }
 
