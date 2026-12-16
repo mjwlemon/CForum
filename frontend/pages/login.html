@@ -60,36 +60,113 @@
   .title{font-size:34px;font-weight:700;letter-spacing:-1px;line-height:1.14;margin:8px 0 0;padding:0 4px;}
   .subtitle{font-size:13.5px;color:var(--text-2);margin:8px 0 22px;padding:0 4px;line-height:1.5;}
 
-  .group{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:var(--card-shadow);}
-  .row{display:flex;align-items:center;gap:12px;padding:11px 16px;position:relative;min-height:56px;}
-  .row + .row::before{content:'';position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep);}
-  .row label{flex:0 0 92px;font-size:14px;color:var(--text-2);letter-spacing:-.1px;}
-  .row input{
-    flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:inherit;
-    font-size:16px;color:var(--text);letter-spacing:-.1px;padding:8px 0;
+  /* ===== 登录组件 Lucian UX/UI Prompt #403 · MIT License (c) 2026 Seokwoooo ===== */
+  .ux,.ux *,.ux *::before,.ux *::after{box-sizing:border-box}
+  .ux{
+    font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",Roboto,"Noto Sans KR",sans-serif;
+    color:var(--ux-ink);-webkit-font-smoothing:antialiased;letter-spacing:-.01em;
+    -webkit-tap-highlight-color:transparent;
+    word-break:keep-all;overflow-wrap:break-word;
   }
-  .row input::placeholder{color:var(--text-3);font-size:15px;}
-  .row:focus-within{background:var(--accent-soft);}
-  .pw{flex:1;display:flex;align-items:center;gap:6px;min-width:0;}
-  .eye{flex:0 0 auto;width:30px;height:30px;border:0;background:transparent;color:var(--text-3);display:grid;place-items:center;cursor:pointer;border-radius:50%;}
-  .eye:active{background:var(--fill);}
-
-  .ts{margin:16px 2px 0;display:flex;justify-content:center;}
-  .ts:empty{display:none;}
-
-  .alert{display:none;margin:14px 2px 0;padding:12px 14px;border-radius:14px;background:rgba(255,59,48,.1);color:#C0392B;font-size:13.5px;line-height:1.55;}
-  .alert.show{display:block;}
-  .alert.ok{background:var(--accent-soft);color:var(--accent-deep);}
-  html[data-theme="dark"] .alert{background:rgba(255,69,58,.14);color:#FF8A80;}
-  html[data-theme="dark"] .alert.ok{background:rgba(10,132,255,.16);color:#7FB9FF;}
-
-  .primary{
-    width:100%;margin-top:20px;border:0;border-radius:16px;background:var(--accent);color:#fff;
-    font-family:inherit;font-size:16px;font-weight:650;padding:15px;cursor:pointer;
-    box-shadow:0 12px 26px -12px var(--accent-deep);transition:transform .18s,opacity .18s;
+  :where(.ux) :is(button,input,textarea,select){font:inherit;color:inherit}
+  :where(.ux) button{cursor:pointer}
+  .ux :focus-visible{outline:2px solid var(--ux-accent);outline-offset:3px}
+  .ux [hidden]{display:none!important}
+  @media (prefers-reduced-motion:reduce){
+    .ux,.ux *,.ux *::before,.ux *::after{
+      animation-duration:.001ms!important;animation-iteration-count:1!important;
+      transition-duration:.001ms!important;scroll-behavior:auto!important;
+    }
   }
-  .primary:active{transform:scale(.985);}
-  .primary[disabled]{opacity:.5;cursor:default;transform:none;}
+  .u403{
+    /* --ux-* 令牌接到站点主题变量（--bg / --card / --text / --accent / --accent-soft / --fill …），深浅色自动跟随 */
+    --ux-page:var(--bg);
+    --ux-surface:var(--card);
+    --ux-surface-2:var(--fill);
+    --ux-surface-3:var(--fill);
+    --ux-ink:var(--text);
+    --ux-ink-2:var(--text-2);
+    --ux-ink-3:var(--text-3);
+    --ux-line:color-mix(in srgb,var(--text) 9%,transparent);
+    --ux-line-2:color-mix(in srgb,var(--text) 17%,transparent);
+    --ux-accent:var(--accent);
+    --ux-accent-2:var(--accent);
+    --ux-accent-soft:var(--accent-soft);
+    --ux-accent-ink:#FFFFFF;
+    --ux-mint:#119C72;
+    --ux-warn:#D6731E;
+    --ux-danger:#D93A55;
+    --ux-glass:rgba(255,255,255,.58);
+    --ux-glass-line:rgba(255,255,255,.85);
+    --ux-shadow:rgba(40,30,80,.14);
+    --ux-shadow-strong:rgba(40,30,80,.3);
+    --ux-grad:linear-gradient(120deg,var(--accent),var(--accent));
+    --ux-ease:cubic-bezier(.2,.8,.2,1);
+    --ux-spring:cubic-bezier(.34,1.45,.64,1);
+    position:relative;width:min(340px,100%);margin:0 auto;display:block;padding:2px 0 0;
+  }
+  html[data-theme="dark"] .u403{
+    --ux-accent-ink:#0B0C12;
+    --ux-mint:#7EE8C0;
+    --ux-warn:#FFB26B;
+    --ux-danger:#FF7D8C;
+    --ux-glass:rgba(255,255,255,.07);
+    --ux-glass-line:rgba(255,255,255,.18);
+    --ux-shadow:rgba(0,0,0,.45);
+    --ux-shadow-strong:rgba(0,0,0,.72);
+  }
+  .u403-form{width:280px;max-width:100%;margin:0 auto}
+  .u403-f{position:relative;height:52px;border-radius:12px;background:var(--ux-surface);box-shadow:inset 0 0 0 1px var(--ux-line-2);transition:box-shadow .2s}
+  .u403-f+.u403-f{margin-top:10px}
+  .u403-f:hover{box-shadow:inset 0 0 0 1px var(--ux-ink-3)}
+  .u403-f.is-f{box-shadow:inset 0 0 0 1.5px var(--ux-accent),0 0 0 4px var(--ux-accent-soft)}
+  .u403-f.is-err{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ux-danger) 55%,transparent)}
+  .u403-f::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:2px;background:var(--ux-danger);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--ux-ease)}
+  .u403-f.is-err::after{transform:scaleX(1)}
+  .u403-f.is-shake{animation:u403-shake .45s cubic-bezier(.36,.07,.19,.97)}
+  @keyframes u403-shake{15%{transform:translateX(-7px)}35%{transform:translateX(6px)}55%{transform:translateX(-4px)}75%{transform:translateX(2px)}}
+  .u403-f label{position:absolute;left:15px;top:17px;font-size:14px;color:var(--ux-ink-3);transform-origin:left top;transition:transform .4s var(--ux-spring),color .2s;pointer-events:none;white-space:nowrap}
+  .u403-f.is-up label{transform:translateY(-10px) scale(.76);color:var(--ux-ink-2)}
+  .u403-f.is-f label{color:var(--ux-accent)}
+  .u403-f.is-err label{color:var(--ux-danger)}
+  .u403-in{position:absolute;inset:0;width:100%;padding:21px 15px 6px;border:0;border-radius:12px;background:none;outline:none;font-size:14px;color:var(--ux-ink)}
+  .u403 .u403-in:focus-visible{outline:none}
+  .u403-in::-ms-reveal,.u403-in::-ms-clear{display:none}
+  .u403-in[type="password"]{letter-spacing:.14em}
+  .u403-pw .u403-in{padding-right:48px}
+  @media (hover:none) and (pointer:coarse){
+    /* 触屏设备避免 iOS 聚焦时页面自动放大 */
+    .u403-in{font-size:16px}
+  }
+  .u403-eye{position:absolute;right:8px;top:9px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:9px;background:none;color:var(--ux-ink-3);transition:color .2s,background .2s}
+  .u403-eye:hover{color:var(--ux-ink);background:var(--ux-surface-2)}
+  .u403 .u403-eye:focus-visible{outline:2px solid var(--ux-accent);outline-offset:-2px}
+  .u403-eye svg{width:20px;height:20px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .u403-eye .lid{transform-origin:10px 10px;transform:scaleY(.1);transition:transform .45s var(--ux-spring)}
+  .u403-eye .lash{opacity:1;transition:opacity .2s,transform .4s var(--ux-spring);transform-origin:10px 10px}
+  .u403-eye[aria-pressed="true"] .lid{transform:none}
+  .u403-eye[aria-pressed="true"] .lash{opacity:0;transform:translateY(-3px)}
+  .u403-msg{height:24px;margin:0;padding:6px 4px 0;font-size:12px;font-weight:500;color:var(--ux-danger);opacity:0;transform:translateY(-4px);transition:opacity .2s,transform .35s var(--ux-spring)}
+  .u403-msg.is-on{opacity:1;transform:none}
+  .u403-go{position:relative;display:grid;place-items:center;width:280px;max-width:100%;height:48px;margin:6px auto 0;padding:0;border:0;border-radius:14px;background:var(--ux-ink);color:var(--ux-surface);font-size:14.5px;font-weight:600;overflow:hidden;transition:width .55s var(--ux-spring),border-radius .45s var(--ux-ease),background .35s,color .35s,transform .4s var(--ux-spring)}
+  .u403-go:hover{transform:translateY(-1px)}
+  .u403-go:active{transform:scale(.97,.94);transition-duration:.55s,.45s,.35s,.35s,.1s}
+  .u403 .u403-go:focus-visible{outline:2px solid var(--ux-accent);outline-offset:3px}
+  .u403-go>*{grid-area:1/1;transition:opacity .2s,transform .4s var(--ux-spring)}
+  .u403-go i{width:18px;height:18px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;opacity:0;transform:scale(.5);animation:u403-spin .7s linear infinite}
+  .u403-go svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.5)}
+  .u403-go svg path{stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .4s var(--ux-ease) .1s}
+  @keyframes u403-spin{to{rotate:360deg}}
+  .u403-go.is-busy,.u403-go.is-ok{width:48px;border-radius:24px;cursor:default}
+  .u403-go.is-busy span,.u403-go.is-ok span{opacity:0;transform:scale(.8)}
+  .u403-go.is-busy i{opacity:1;transform:none}
+  .u403-go.is-ok{background:var(--ux-mint);color:#FFFFFF}
+  html[data-theme="dark"] .u403-go.is-ok{color:#0B0C12}
+  .u403-go.is-ok svg{opacity:1;transform:none}
+  .u403-go.is-ok svg path{stroke-dashoffset:0}
+  .u403-ts{margin:12px 2px 0;display:flex;justify-content:center}
+  .u403-ts:empty{display:none}
+  .u403-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
   .links{display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding:0 6px;font-size:14px;}
   .links a{color:var(--text-2);text-decoration:none;font-weight:500;}
@@ -176,32 +253,19 @@
     <h1 class="title">登录</h1>
     <p class="subtitle">用注册邮箱和密码进入 CForum</p>
 
-    <form id="form" novalidate>
-      <div class="group">
-        <div class="row">
-          <label for="email">邮箱</label>
-          <input id="email" name="email" type="email" autocomplete="username" inputmode="email" placeholder="you@example.com">
+    <div class="ux u403">
+      <form id="form" class="u403-form" novalidate>
+        <div class="u403-f"><input class="u403-in" id="email" name="email" type="email" autocomplete="username" inputmode="email" spellcheck="false"><label for="email">邮箱</label></div>
+        <div class="u403-f u403-pw"><input class="u403-in" id="password" name="password" type="password" autocomplete="current-password"><label for="password">密码</label>
+          <button type="button" class="u403-eye" id="eye" aria-label="显示密码" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><g class="lid"><path d="M2 10s3-5.2 8-5.2S18 10 18 10s-3 5.2-8 5.2S2 10 2 10z"/><circle cx="10" cy="10" r="2.4"/></g><g class="lash"><path d="M3 10.4c2 2.4 4.4 3.4 7 3.4s5-1 7-3.4M6 13l-1 1.6M10 14v1.8M14 13l1 1.6"/></g></svg></button>
         </div>
-        <div class="row">
-          <label for="password">密码</label>
-          <div class="pw">
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码">
-            <button class="eye" type="button" id="eye" aria-label="显示密码">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2.5 12s3.6-6.2 9.5-6.2S21.5 12 21.5 12s-3.6 6.2-9.5 6.2S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.9"/></svg>
-            </button>
-          </div>
-        </div>
-        <div class="row">
-          <label for="totp">双重验证码</label>
-          <input id="totp" name="totp_code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="未开启可留空">
-        </div>
-      </div>
-
-      <div class="ts" id="ts"></div>
-      <div class="alert" id="alert"></div>
-
-      <button class="primary" type="submit" id="submit">登录</button>
-    </form>
+        <div class="u403-f"><input class="u403-in" id="totp" name="totp_code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><label for="totp">双重验证码（选填）</label></div>
+        <div class="u403-ts" id="ts"></div>
+        <p class="u403-msg" id="msg" aria-live="polite"></p>
+        <button type="submit" class="u403-go" id="submit"><span>登录</span><i aria-hidden="true"></i><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M5.5 11.5l4 4L17 7.5"/></svg></button>
+      </form>
+      <p class="u403-live" id="live" role="status"></p>
+    </div>
 
     <div class="links">
       <a href="/register" class="strong">没有账号？注册</a>
@@ -358,15 +422,7 @@
     applyTheme();
   })();
 
-  (function(){
-    var eye = document.getElementById('eye');
-    var pw = document.getElementById('password');
-    eye.addEventListener('click', function(){
-      var show = pw.type === 'password';
-      pw.type = show ? 'text' : 'password';
-      eye.style.color = show ? 'var(--accent)' : 'var(--text-3)';
-    });
-  })();
+  /* 表单交互（浮动标签 / 眼睛显隐 / 错误轻晃 / 按钮收拢成勾）在下方统一绑定 */
 
   function uuid(){
     try{ if(crypto && crypto.randomUUID) return crypto.randomUUID(); }catch(e){}
@@ -382,13 +438,6 @@
       'X-Nonce': uuid()
     };
   }
-  var al = document.getElementById('alert');
-  function showAlert(msg, ok){
-    al.textContent = msg;
-    al.className = 'alert show' + (ok ? ' ok' : '');
-  }
-  function hideAlert(){ al.className = 'alert'; }
-
   var ERR = {
     'Username or Password Error': '邮箱或密码不正确',
     'Missing email or password': '请填写邮箱和密码',
@@ -443,67 +492,148 @@
     if(tsEnabled && tsSiteKey) renderTurnstile();
   }).catch(function(){});
 
-  var form = document.getElementById('form');
-  var btn = document.getElementById('submit');
-  var busy = false;
+  (function(){
+    var root = document.querySelector('.u403');
+    var rm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var form = document.getElementById('form');
+    var fs = [].slice.call(root.querySelectorAll('.u403-f'));
+    var ins = [].slice.call(root.querySelectorAll('.u403-in'));
+    var em = document.getElementById('email');
+    var pw = document.getElementById('password');
+    var totp = document.getElementById('totp');
+    var eye = document.getElementById('eye');
+    var go = document.getElementById('submit');
+    var msg = document.getElementById('msg');
+    var live = document.getElementById('live');
+    var gen = 0;
 
-  form.addEventListener('submit', function(e){
-    e.preventDefault();
-    if(busy) return;
-    hideAlert();
+    function later(fn, ms){
+      var g = gen;
+      setTimeout(function(){ if(root.isConnected && g === gen) fn(); }, ms);
+    }
+    function sync(){
+      fs.forEach(function(f, k){ f.classList.toggle('is-up', f.classList.contains('is-f') || !!ins[k].value); });
+    }
+    sync();
 
-    var email = document.getElementById('email').value.trim();
-    var password = document.getElementById('password').value;
-    var totp = document.getElementById('totp').value.trim();
-
-    if(!email){ showAlert('请输入邮箱'); document.getElementById('email').focus(); return; }
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ showAlert('邮箱格式不正确'); return; }
-    if(!password){ showAlert('请输入密码'); document.getElementById('password').focus(); return; }
-    if(tsEnabled && tsSiteKey && !tsToken){ showAlert('请先完成人机验证'); return; }
-
-    busy = true;
-    btn.disabled = true;
-    btn.textContent = '登录中…';
-
-    fetch(API + '/api/login', {
-      method: 'POST',
-      headers: secHeaders(),
-      body: JSON.stringify({
-        email: email,
-        password: password,
-        totp_code: totp,
-        'cf-turnstile-response': tsToken
-      })
-    }).then(function(res){
-      return res.json().catch(function(){ return {}; }).then(function(data){
-        return { res: res, data: data };
-      });
-    }).then(function(r){
-      var res = r.res, data = r.data;
-      if(!res.ok){
-        resetTurnstile();
-        if(data && data.error === 'TOTP_REQUIRED'){
-          showAlert('该账号已开启双重验证，请输入验证码');
-          document.getElementById('totp').focus();
-          return;
-        }
-        showAlert(humanError(data && data.error));
-        return;
-      }
-      try{
-        localStorage.setItem('token', data.token || '');
-        localStorage.setItem('user', JSON.stringify(data.user || null));
-      }catch(err){}
-      btn.textContent = '登录成功，正在进入…';
-      location.href = nextDest('/');
-    }).catch(function(){
-      showAlert('网络异常，请检查连接后重试');
-      resetTurnstile();
-    }).then(function(){
-      busy = false;
-      if(btn.textContent === '登录中…'){ btn.disabled = false; btn.textContent = '登录'; }
+    root.addEventListener('pointerdown', function(e){
+      fs.forEach(function(f){ f.classList.toggle('is-f', f.contains(e.target)); });
+      sync();
     });
-  });
+    ins.forEach(function(i, k){
+      i.addEventListener('focus', function(){ fs[k].classList.add('is-f'); sync(); });
+      i.addEventListener('blur', function(){ fs[k].classList.remove('is-f'); sync(); });
+      i.addEventListener('input', function(){
+        if(fs[k].classList.contains('is-err')){
+          fs[k].classList.remove('is-err');
+          msg.classList.remove('is-on');
+          i.removeAttribute('aria-invalid');
+        }
+        sync();
+      });
+    });
+    eye.addEventListener('click', function(){
+      var show = eye.getAttribute('aria-pressed') !== 'true';
+      eye.setAttribute('aria-pressed', String(show));
+      eye.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+      pw.type = show ? 'text' : 'password';
+    });
+
+    function clearErr(){
+      fs.forEach(function(f){ f.classList.remove('is-err', 'is-shake'); });
+      ins.forEach(function(i){ i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); });
+      msg.classList.remove('is-on');
+    }
+    function showErr(text, idx){
+      clearErr();
+      live.textContent = text;
+      var f = (idx >= 0 && idx < fs.length) ? fs[idx] : null;
+      var inp = f ? ins[idx] : null;
+      if(f){
+        void f.offsetWidth;
+        f.classList.add('is-err', 'is-shake');
+        inp.setAttribute('aria-invalid', 'true');
+        inp.setAttribute('aria-describedby', 'msg');
+        inp.focus({ preventScroll: true });
+        setTimeout(function(){ f.classList.remove('is-shake'); }, 500);
+      }
+      msg.textContent = text;
+      msg.classList.add('is-on');
+    }
+
+    form.addEventListener('submit', function(e){
+      e.preventDefault();
+      if(go.classList.contains('is-busy') || go.classList.contains('is-ok')) return;
+      fs.forEach(function(f){ f.classList.remove('is-f'); }); sync();
+      clearErr();
+
+      var email = em.value.trim();
+      var password = pw.value;
+      var code = totp.value.trim();
+
+      if(!email){ showErr('请输入邮箱', 0); return; }
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ showErr('邮箱格式不正确', 0); return; }
+      if(!password){ showErr('请输入密码', 1); return; }
+      if(tsEnabled && tsSiteKey && !tsToken){ showErr('请先完成人机验证', -1); return; }
+
+      gen += 1;
+      go.classList.add('is-busy');
+      go.setAttribute('aria-busy', 'true');
+      live.textContent = '正在登录';
+      var t0 = Date.now();
+      var MIN = rm ? 200 : 650;
+      function settle(fn){
+        var wait = Math.max(0, MIN - (Date.now() - t0));
+        later(function(){
+          go.classList.remove('is-busy');
+          go.removeAttribute('aria-busy');
+          fn();
+        }, wait);
+      }
+
+      fetch(API + '/api/login', {
+        method: 'POST',
+        headers: secHeaders(),
+        body: JSON.stringify({
+          email: email,
+          password: password,
+          totp_code: code,
+          'cf-turnstile-response': tsToken
+        })
+      }).then(function(res){
+        return res.json().catch(function(){ return {}; }).then(function(data){
+          return { res: res, data: data };
+        });
+      }).then(function(r){
+        settle(function(){
+          var res = r.res, data = r.data;
+          if(!res.ok){
+            resetTurnstile();
+            var raw = data && data.error;
+            if(raw === 'TOTP_REQUIRED'){ showErr('该账号已开启双重验证，请输入验证码', 2); return; }
+            if(raw === 'Invalid TOTP code'){ showErr('双重验证码不正确', 2); return; }
+            if(raw === 'TOTP not configured'){ showErr('该账号的双重验证配置异常，请联系管理员', 2); return; }
+            if(raw === 'Missing email or password'){ showErr(email ? '请输入密码' : '请输入邮箱', email ? 1 : 0); return; }
+            if(raw === 'Username or Password Error'){ showErr('邮箱或密码不正确', 1); return; }
+            showErr(humanError(raw), -1);
+            return;
+          }
+          try{
+            localStorage.setItem('token', data.token || '');
+            localStorage.setItem('user', JSON.stringify(data.user || null));
+          }catch(err){}
+          go.classList.add('is-ok');
+          live.textContent = '登录成功';
+          setTimeout(function(){ location.href = nextDest('/'); }, rm ? 300 : 1100);
+        });
+      }).catch(function(){
+        settle(function(){
+          resetTurnstile();
+          showErr('网络异常，请检查连接后重试', -1);
+        });
+      });
+    });
+  })();
 </script>
 </body>
 </html>
