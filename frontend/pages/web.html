@@ -324,9 +324,29 @@
   .a-btn:active{transform:scale(.97);}
   .a-btn svg{width:16px;height:16px;}
   .a-btn.liked{color:#FF2D55;border-color:rgba(255,45,85,.35);background:rgba(255,45,85,.06);}
-  .a-btn.pop svg{animation:like-pop .34s cubic-bezier(.34,1.7,.5,1)}
+  /* ===== 点赞爱心爆裂（Lucian UX/UI #022 · MIT） ===== */
+  .lk{position:relative;display:inline-flex;width:16px;height:16px;flex:0 0 16px;}
+  .lk svg{width:100%;height:100%;display:block;overflow:visible;}
+  .lk-heart{display:block;width:100%;height:100%;}
+  .lk-o{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linejoin:round;transition:stroke .2s;}
+  .liked .lk-o{stroke:transparent;}
+  .lk-f{fill:url(#lk-g);transform-origin:50% 55%;transform:scale(0);transition:transform .2s cubic-bezier(.2,.8,.2,1);}
+  .liked .lk-f{transform:scale(1);}
+  .lk-ring{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;border:5px solid #FF7A93;transform:scale(0);opacity:0;pointer-events:none;}
+  .lk-dot{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;transform:rotate(var(--a));}
+  .lk-dot i{position:absolute;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--c);opacity:0;}
+  .lk-dot i+i{width:3px;height:3px;margin:-1.5px;background:var(--c2);}
+  .a-btn.is-pop .lk-heart{animation:lk-beat .7s cubic-bezier(.2,.8,.2,1);}
+  @keyframes lk-beat{0%{transform:scale(1)}18%{transform:scale(.72)}48%{transform:scale(1.24)}70%{transform:scale(.94)}100%{transform:scale(1)}}
+  .a-btn.is-pop .lk-f{animation:lk-fill .7s cubic-bezier(.2,.8,.2,1);}
+  @keyframes lk-fill{0%,18%{transform:scale(0)}48%{transform:scale(1)}}
+  .a-btn.is-pop .lk-ring{animation:lk-ring .6s cubic-bezier(.2,.8,.2,1) .1s;}
+  @keyframes lk-ring{0%{transform:scale(.3);opacity:1;border-width:10px}100%{transform:scale(1);opacity:0;border-width:0}}
+  .a-btn.is-pop .lk-dot i{animation:lk-fly .7s cubic-bezier(.2,.8,.2,1) .18s;}
+  .a-btn.is-pop .lk-dot i+i{animation-name:lk-fly2;}
+  @keyframes lk-fly{0%{opacity:1;transform:translate(0,-14px) scale(1)}100%{opacity:0;transform:translate(0,-28px) scale(.2)}}
+  @keyframes lk-fly2{0%{opacity:1;transform:translate(3px,-12px) scale(1)}100%{opacity:0;transform:translate(6px,-24px) scale(.2)}}
   .c-item.is-pending{opacity:.55}
-  @keyframes like-pop{0%{transform:scale(1)}45%{transform:scale(1.24)}100%{transform:scale(1)}}
   .comments{margin-top:34px;padding-top:22px;border-top:1px solid var(--line-soft);}
   .c-item{display:flex;gap:12px;padding:14px 0;}
   .c-item .avatar{width:30px;height:30px;font-size:12px;}
@@ -1578,6 +1598,9 @@
       return api('/api/posts/' + id + '/comments').catch(function(){ return []; });
     }).then(function(cs){
       LIVE.comments = Array.isArray(cs) ? cs : ((cs && cs.comments) || []);
+      if(ME && LIVE.post){
+        return api('/api/posts/' + id + '/like-status').then(function(s){ if(s && typeof s.liked !== 'undefined') LIVE.post.liked = !!s.liked; }).catch(function(){});
+      }
     }).catch(function(e){
       if(e && (e.auth || e.status === 401)){
         var nx = encodeURIComponent(location.pathname + location.search + location.hash);
@@ -1867,6 +1890,11 @@
     box.innerHTML = h;
   }
 
+  function likeHeart(){
+    var ds = '', ang = [0,51,103,154,206,257,309], cs = [['#FF4D6D','#FFB26B'],['#8B6CFF','#FF7A93'],['#FFB547','#22C3A6'],['#FF4D6D','#8B6CFF'],['#22C3A6','#FFB547'],['#FF7A93','#3D8BFF'],['#3D8BFF','#FF4D6D']];
+    for(var i=0;i<7;i++) ds += '<span class="lk-dot" style="--a:'+ang[i]+'deg;--c:'+cs[i][0]+';--c2:'+cs[i][1]+'"><i></i><i></i></span>';
+    return '<span class="lk" aria-hidden="true"><span class="lk-ring"></span>'+ds+'<span class="lk-heart"><svg viewBox="0 0 52 52"><defs><linearGradient id="lk-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A93"/><stop offset="1" stop-color="#F0264D"/></linearGradient></defs><path class="lk-f" d="M26 45S5 33 5 18.5C5 11.6 10.4 7 16.4 7c4.3 0 7.6 2.3 9.6 5.6C28 9.3 31.3 7 35.6 7 41.6 7 47 11.6 47 18.5 47 33 26 45 26 45z"/><path class="lk-o" d="M26 45S5 33 5 18.5C5 11.6 10.4 7 16.4 7c4.3 0 7.6 2.3 9.6 5.6C28 9.3 31.3 7 35.6 7 41.6 7 47 11.6 47 18.5 47 33 26 45 26 45z"/></svg></span></span>';
+  }
   function cmtItemsHtml(){
     var list = LIVE.comments || [];
     if(!list.length) return '<div style="font-size:12.5px;color:var(--text-3);padding:6px 0 2px">还没有评论，来写第一条。</div>';
@@ -1899,8 +1927,8 @@
     var liked = !!p.liked, n = Number(p.like_count || 0);
     for(var i=0;i<btns.length;i++){
       btns[i].classList.toggle('liked', liked);
-      btns[i].innerHTML = ico('heart',16) + '<span>' + (n > 0 ? (liked ? '已赞 ' : '赞 ') + n : (liked ? '已赞' : '赞')) + '</span>';
-      if(pop){ btns[i].classList.remove('pop'); void btns[i].offsetWidth; btns[i].classList.add('pop'); (function(b){ setTimeout(function(){ b.classList.remove('pop'); }, 360); })(btns[i]); }
+      btns[i].innerHTML = likeHeart() + '<span>' + (n > 0 ? (liked ? '已赞 ' : '赞 ') + n : (liked ? '已赞' : '赞')) + '</span>';
+      if(pop){ btns[i].classList.remove('is-pop'); void btns[i].offsetWidth; btns[i].classList.add('is-pop'); clearTimeout(btns[i].__pt); (function(b){ b.__pt = setTimeout(function(){ b.classList.remove('is-pop'); }, 900); })(btns[i]); }
     }
     if(p.id){
       for(var k=0;k<POSTS.length;k++) if(String(POSTS[k].id) === String(p.id)){ POSTS[k].likes = n; }
@@ -1932,7 +1960,7 @@
     h += '<div class="a-body">' + bodyHtml(p.content) + '</div>';
 
     h += '<div class="a-actions">';
-    h += '<button class="a-btn ' + (liked ? 'liked' : '') + '" data-act="like">' + ico('heart',16) + '<span>' + (likeN > 0 ? (liked ? '已赞 ' : '赞 ') + likeN : (liked ? '已赞' : '赞')) + '</span></button>';
+    h += '<button class="a-btn ' + (liked ? 'liked' : '') + '" data-act="like">' + likeHeart() + '<span>' + (likeN > 0 ? (liked ? '已赞 ' : '赞 ') + likeN : (liked ? '已赞' : '赞')) + '</span></button>';
     h += '</div>';
 
     h += '<div class="comments"><div id="cmtHead" style="font-size:13px;font-weight:650;margin-bottom:10px"><span>全部评论' + (LIVE.comments.length ? '（' + LIVE.comments.length + '）' : '') + '</span></div>';
@@ -2202,7 +2230,7 @@
       lp.liked = want;
       lp.like_count = Math.max(0, prevCnt + (want ? 1 : -1));
       lp.__liking = true;
-      paintWebLike(true);
+      paintWebLike(want);
       api('/api/posts/' + lp.id + '/like', { method:'POST', body:{} }).then(function(d){
         lp.__liking = false;
         if(d && typeof d.liked !== 'undefined' && !!d.liked !== lp.liked){
