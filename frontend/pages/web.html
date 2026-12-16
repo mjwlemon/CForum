@@ -468,6 +468,37 @@
     .topbar{padding:0 16px;gap:10px;}
     .pop{right:16px;width:calc(100% - 32px);}
   }
+  /* ===== 发帖「发布」按钮 · Lucian UX/UI #438（令牌映射到本页主题色，随用户自定义强调色变化） ===== */
+  .u438{--ux-accent:var(--accent);--ux-accent-ink:#fff;--ux-mint:#119C72;--ux-ease:cubic-bezier(.2,.8,.2,1);--ux-shadow:rgba(0,0,0,.18);position:relative;display:flex;align-items:center;justify-content:center;font-family:inherit;-webkit-font-smoothing:antialiased;letter-spacing:-.01em;-webkit-tap-highlight-color:transparent}
+  html[data-theme="dark"] .u438{--ux-shadow:rgba(0,0,0,.55)}
+  .u438-post{justify-content:center;margin:14px 0 0}
+  .u438-foot{margin:0}
+  .u438-b{--w:auto;position:relative;width:var(--w);height:48px;padding:0;border:0;border-radius:24px;background:var(--ux-accent);color:var(--ux-accent-ink);font-family:inherit;font-size:15px;font-weight:650;letter-spacing:-.01em;box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 10px 24px -12px var(--ux-accent),0 2px 4px -2px var(--ux-shadow);cursor:pointer;transform:scale(var(--k,1));transition:width .46s cubic-bezier(.65,0,.35,1),background-color .35s var(--ux-ease),box-shadow .3s var(--ux-ease),transform .5s cubic-bezier(.34,1.7,.5,1)}
+  .u438-b:hover{--k:1.02}
+  .u438-b.is-down{--k:.93;transition:width .46s cubic-bezier(.65,0,.35,1),background-color .35s var(--ux-ease),box-shadow .3s var(--ux-ease),transform .12s var(--ux-ease)}
+  .u438-b.is-grow{transition:width .62s cubic-bezier(.34,1.32,.5,1),background-color .35s var(--ux-ease),box-shadow .3s var(--ux-ease),transform .5s cubic-bezier(.34,1.7,.5,1)}
+  .u438 .u438-b:focus-visible{outline:2px solid var(--ux-accent);outline-offset:4px}
+  .u438-l{display:block;padding:0 30px;white-space:nowrap;transition:opacity .22s var(--ux-ease),filter .22s var(--ux-ease),transform .3s var(--ux-ease)}
+  .u438-b[data-s="busy"] .u438-l,.u438-b[data-s="ok"] .u438-l{opacity:0;filter:blur(4px);transform:scale(.9)}
+  .u438-b[data-s="idle"].is-grow .u438-l{transition-delay:.16s}
+  .u438-sp,.u438-ck{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;opacity:0;transform:scale(.4);transition:opacity .2s var(--ux-ease),transform .4s cubic-bezier(.34,1.6,.5,1);pointer-events:none}
+  .u438-sp{border-radius:50%;border:2.5px solid color-mix(in srgb,currentColor 28%,transparent);border-top-color:currentColor;animation:u438-spin .75s linear infinite}
+  @keyframes u438-spin{to{rotate:360deg}}
+  .u438-b[data-s="busy"] .u438-sp{opacity:1;transform:none;transition-delay:.22s}
+  .u438-ck{fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+  .u438-ck path{stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .38s var(--ux-ease) .12s}
+  .u438-b[data-s="ok"]{background:var(--ux-mint);box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 10px 24px -12px var(--ux-mint),0 2px 4px -2px var(--ux-shadow);animation:u438-pop .5s cubic-bezier(.34,1.7,.5,1)}
+  @keyframes u438-pop{40%{transform:scale(1.12)}}
+  .u438-b[data-s="ok"] .u438-ck{opacity:1;transform:none}
+  .u438-b[data-s="ok"] .u438-ck path{stroke-dashoffset:0}
+  .u438-ring{position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px var(--ux-mint);opacity:0;pointer-events:none}
+  .u438-b[data-s="ok"] .u438-ring{animation:u438-ring .7s var(--ux-ease) .1s}
+  @keyframes u438-ring{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(1.7)}}
+  .u438-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  @media (hover:none){.u438-b:hover{--k:1}}
+  @media (prefers-reduced-motion:reduce){
+    .u438 *,.u438 *::before,.u438 *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  }
   @media (prefers-reduced-motion:reduce){
     *{animation-duration:.01ms !important;transition-duration:.01ms !important;}
   }
@@ -614,7 +645,7 @@
     <div class="up-bar"><button class="up-btn" data-act="pickFile">＋ 图片 / 文件</button><span class="up-stat" id="upStat">图片 ≤2MB，文件 ≤50MB</span></div>
     <div class="modal-foot">
       <button class="btn-ghost" data-act="closeModal">取消</button>
-      <button class="btn-primary" style="padding:0 20px" data-act="publish"><span>发布</span></button>
+      <div class="u438 u438-foot"><button type="button" class="u438-b" id="fSend" data-act="publish" data-s="idle"><span class="u438-l">发布</span><i class="u438-sp" aria-hidden="true"></i><svg class="u438-ck" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-9.5"/></svg><i class="u438-ring" aria-hidden="true"></i></button><p class="u438-live" role="status"></p></div>
     </div>
   </div>
 </div>
@@ -630,6 +661,68 @@
 <script>
 (function(){
   "use strict";
+
+  /* ===== 发帖按钮 Lucian #438：状态机辅助（idle → busy → ok → idle） ===== */
+  var PB = (function(){
+    var rm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    function fullW(b){
+      var lbl = b.querySelector('.u438-l');
+      if(!lbl) return 0;
+      b.style.setProperty('--w', 'auto');
+      var kw = b.getBoundingClientRect().width / (b.offsetWidth || 1) || 1;
+      var w = lbl.getBoundingClientRect().width / kw;
+      return w ? Math.ceil(w) : 0;
+    }
+    function busy(b){
+      if(!b || b.dataset.s !== 'idle') return false;
+      var w = b.__full || fullW(b);
+      b.__full = w;
+      b.classList.remove('is-down', 'is-grow');
+      b.dataset.s = 'busy';
+      b.setAttribute('aria-busy', 'true');
+      b.setAttribute('aria-disabled', 'true');
+      b.style.setProperty('--w', '48px');
+      var lv = b.parentNode && b.parentNode.querySelector('.u438-live');
+      if(lv) lv.textContent = '正在发布';
+      return true;
+    }
+    function ok(b){
+      if(!b) return;
+      b.dataset.s = 'ok';
+      b.removeAttribute('aria-busy');
+      var lv = b.parentNode && b.parentNode.querySelector('.u438-live');
+      if(lv) lv.textContent = '已发布';
+    }
+    function idle(b, grow){
+      if(!b) return;
+      b.classList.remove('is-down');
+      b.removeAttribute('aria-busy');
+      b.removeAttribute('aria-disabled');
+      if(grow && b.dataset.s === 'ok'){
+        b.classList.add('is-grow');
+        b.dataset.s = 'idle';
+        if(b.__full) b.style.setProperty('--w', b.__full + 'px');
+        setTimeout(function(){ b.classList.remove('is-grow'); }, rm ? 0 : 700);
+      } else {
+        b.classList.remove('is-grow');
+        b.dataset.s = 'idle';
+        if(b.__full) b.style.setProperty('--w', b.__full + 'px');
+      }
+      var lv = b.parentNode && b.parentNode.querySelector('.u438-live');
+      if(lv) lv.textContent = '';
+    }
+    document.addEventListener('pointerdown', function(e){
+      var b = e.target && e.target.closest ? e.target.closest('.u438-b') : null;
+      if(b && b.dataset.s === 'idle' && (e.button === 0 || e.pointerType !== 'mouse')) b.classList.add('is-down');
+    }, true);
+    ['pointerup', 'pointercancel'].forEach(function(t){
+      document.addEventListener(t, function(){
+        var bs = document.querySelectorAll('.u438-b.is-down');
+        for(var i = 0; i < bs.length; i++) bs[i].classList.remove('is-down');
+      }, true);
+    });
+    return { rm: rm, busy: busy, ok: ok, idle: idle };
+  })();
 
   var P = {
     search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
@@ -1117,7 +1210,6 @@
       openModal(); return;
     }
     if(act==='closeModal'){ closeModal(); return; }
-    if(act==='publish'){ publish(); return; }
     if(act==='pop'){
       var pop=document.getElementById('pop');
       pop.classList.toggle('open');
@@ -1144,19 +1236,6 @@
   }
   function closeModal(){
     document.getElementById('modalWrap').classList.remove('open');
-  }
-  function publish(){
-    var t=document.getElementById('fTitle');
-    if(!t || !t.value.trim()){
-      if(t) t.parentElement.style.borderColor='rgba(255,59,48,.6)';
-      setTimeout(function(){ if(t) t.parentElement.style.borderColor=''; },1100);
-      if(t) t.focus();
-      return;
-    }
-    closeModal();
-    t.value='';
-    document.getElementById('fBody').value='';
-    go('home');
   }
   document.addEventListener('click', function(e){
     var el = e.target.closest ? e.target.closest('[data-act="pickBoard"]') : null;
@@ -2114,17 +2193,28 @@
 
     if(act === 'publish'){
       e.stopPropagation(); e.preventDefault();
+      var pb = document.getElementById('fSend');
+      if(pb && pb.getAttribute('data-s') !== 'idle') return;
       var t = document.getElementById('fTitle'), body = document.getElementById('fBody');
       var title = t ? t.value.trim() : '', content = body ? body.value.trim() : '';
       if(!title){ if(t){ t.parentElement.style.borderColor = 'rgba(255,59,48,.6)'; setTimeout(function(){ t.parentElement.style.borderColor=''; },1100); t.focus(); } return; }
       if(!ME){ toast('请先登录'); closeModal(); return; }
+      if(pb) PB.busy(pb);
       api('/api/posts', { method:'POST', body:{ title: title, content: content || title, category_id: S.composeBoard || null, space: S.space } })
         .then(function(){
           if(t) t.value = ''; if(body) body.value = '';
-          closeModal(); toast('发布成功');
-          S.route = 'home'; syncHash();
-          return loadPosts().then(function(){ render(); });
-        }).catch(function(err){ toast(err.message || '发布失败'); });
+          if(pb) PB.ok(pb);
+          toast('发布成功');
+          setTimeout(function(){
+            closeModal();
+            if(pb) PB.idle(pb, true);
+            S.route = 'home'; syncHash();
+            loadPosts().then(function(){ render(); });
+          }, PB.rm ? 600 : 1000);
+        }).catch(function(err){
+          if(pb) PB.idle(pb, false);
+          toast(err.message || '发布失败');
+        });
       return;
     }
 
