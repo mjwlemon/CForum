@@ -339,6 +339,19 @@
     border:.5px solid var(--hairline);border-radius:10px;padding:8px 9px;font-size:11px;color:var(--text-2);
     white-space:pre-wrap;word-break:break-all;}
   #wopTool .wop-foot{margin-top:9px;font-size:10.5px;color:var(--text-3);text-align:center;}
+  #wopTool .wop-res{margin:9px 0 1px;padding:8px 9px;border-radius:10px;background:var(--fill);border:.5px solid var(--hairline);}
+  #wopTool .wop-res-t{font-size:11px;color:var(--text-2);margin-bottom:6px;line-height:1.45;}
+  #wopTool .wop-res-t b{color:var(--text);font-weight:600;}
+  #wopTool .wop-res-btns{display:flex;gap:6px;}
+  #wopTool .wop-res-a{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;text-align:center;text-decoration:none;
+    font-size:11.5px;padding:6px 4px;border-radius:8px;border:.5px solid var(--sep);background:var(--bg);color:var(--text);white-space:nowrap;}
+  #wopTool .wop-res-a:hover{border-color:var(--accent);}
+  #wopTool .wop-res-a.primary{background:rgba(10,132,255,.12);border-color:rgba(10,132,255,.35);color:var(--accent);font-weight:600;}
+  #wopTool .wop-res-a em{font-style:normal;font-size:9.5px;font-weight:400;padding:1px 4px;border-radius:6px;background:rgba(10,132,255,.18);}
+  #wopTool .wop-res-h{margin-top:6px;font-size:10.5px;line-height:1.5;color:var(--text-3);}
+  #wopTool .wop-res-h b{color:var(--text-2);font-weight:600;}
+  html[data-theme="dark"] #wopTool .wop-res-a.primary{background:rgba(10,132,255,.22);}
+  html[data-theme="dark"] #wopTool .wop-res-a em{background:rgba(10,132,255,.28);color:#cfe0ff;}
 </style>
 </head>
 <body>
@@ -1895,11 +1908,19 @@
   </div>
   <div class="wop-body">
     <div class="wop-conn"><span class="wop-dot"></span><span id="wopConnText">未连接本机助手</span><button type="button" id="wopConnect">连接</button></div>
-    <a class="wop-dl" href="/downloads/wop-upgrade-helper.zip" download>① 还没装？点这里下载本机助手（17 KB）</a>
+    <a class="wop-dl" href="/downloads/wop-upgrade-helper.zip" download>① 还没装？点这里下载本机助手（19 KB）</a>
     <label>连接码（本机启动器黑窗口里）</label>
     <input id="wopToken" type="text" placeholder="8 位连接码">
     <label>游戏目录</label>
     <input id="wopGame" type="text" placeholder="E:\...\WarThunderOffline">
+    <div class="wop-res">
+      <div class="wop-res-t">还没升级包？<b>先点这里下载</b>（两个入口内容相同）</div>
+      <div class="wop-res-btns">
+        <a class="wop-res-a primary" href="https://pan.quark.cn/s/71ef98444310?pwd=7Lsy" target="_blank" rel="noopener noreferrer">夸克网盘<em>推荐</em></a>
+        <a class="wop-res-a" href="https://github.com/mjwlemon/wop-upgrade-pack/releases/tag/v0.9.5-plus" target="_blank" rel="noopener noreferrer">GitHub 发布页</a>
+      </div>
+      <div class="wop-res-h">夸克提取码 <b>7Lsy</b>（链接已自带）· 下载解压后，把含 <b>WtSynth.exe</b> 和 <b>.wtpack</b> 的那层文件夹路径填到下面「升级包目录」。</div>
+    </div>
     <label>升级包目录</label>
     <input id="wopPack" type="text" placeholder="含 WtSynth.exe 和 .wtpack">
     <label>素材目录（可选，复用旧版文件）</label>
@@ -1908,7 +1929,7 @@
       <button type="button" id="wopPlan">预演</button>
       <button type="button" id="wopUpgrade">开始升级</button>
     </div>
-    <div class="wop-msg" id="wopMsg">先运行本机「启动升级助手.cmd」，填连接码连接，再预演。</div>
+    <div class="wop-msg" id="wopMsg">先运行本机「启动升级助手.cmd」，填连接码连接；还没升级包就点上面的夸克网盘或 GitHub 发布页下载，再预演。</div>
     <div class="wop-manual" id="wopManual"></div>
     <div class="wop-log" id="wopLog"></div>
     <div class="wop-foot">仅在你本机执行 · 不动存档 · 自动留恢复点</div>
