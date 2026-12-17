@@ -461,7 +461,8 @@ export default {
 			for (const stmt of [
 				`ALTER TABLE posts ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`,
 				`ALTER TABLE categories ADD COLUMN space TEXT NOT NULL DEFAULT 'study'`,
-				`ALTER TABLE posts ADD COLUMN is_system INTEGER DEFAULT 0`
+				`ALTER TABLE posts ADD COLUMN is_system INTEGER DEFAULT 0`,
+				`ALTER TABLE users ADD COLUMN study_access INTEGER NOT NULL DEFAULT 1`
 			]) {
 				try { await env.cforum_db.prepare(stmt).run(); } catch (e) { /* duplicate column */ }
 			}
@@ -499,6 +500,7 @@ export default {
   username TEXT NOT NULL,
   password TEXT NOT NULL,
   role TEXT DEFAULT 'user',
+  study_access INTEGER NOT NULL DEFAULT 0,
   verified INTEGER DEFAULT 0,
   verification_token TEXT,
   totp_secret TEXT,
@@ -621,6 +623,26 @@ export default {
 			return detail.user;
 		};
 
+		// 分区访问控制：仅管理员或经管理员单独开启 study_access 的用户可访问「学习交流」；其余（含新注册用户与访客）只能看「战争雷霆 MOD」
+		const userCanStudy = async (u: any): Promise<boolean> => {
+			if (!u) return false;
+			if (u.role === 'admin') return true;
+			try {
+				const row: any = await env.cforum_db.prepare('SELECT study_access FROM users WHERE id = ?').bind(u.id).first();
+				return row ? Number(row.study_access) !== 0 : false;
+			} catch (e) { return false; }
+		};
+		const optionalAuthUser = async (request: Request): Promise<any | null> => {
+			const authHeader = request.headers.get('Authorization');
+			const bearer = (authHeader && authHeader.startsWith('Bearer ')) ? authHeader.slice(7).trim() : '';
+			if (!bearer) return null;
+			try {
+				const detail = await security.verifyDetailed(bearer);
+				return (detail.ok && detail.user) ? detail.user : null;
+			} catch (e) { return null; }
+		};
+		const zoneDeniedResponse = () => jsonResponse({ error: '你暂时没有「学习交流」分区的访问权限，请联系管理员开通', code: 'ZONE_FORBIDDEN' }, 403);
+
 		// Helper to handle errors
 		const handleError = (e: any) => {
 			const errString = String(e);
@@ -643,6 +665,32 @@ export default {
 				exp: detail.exp || 0,
 				server_time: Math.floor(Date.now() / 1000)
 			});
+		}
+
+		// GET /api/auth/me —— 返回当前登录用户最新资料与分区权限（管理员调整权限后刷新即可生效）
+		if (url.pathname === '/api/auth/me' && method === 'GET') {
+			try {
+				const userPayload = await authenticate(request);
+				const row: any = await env.cforum_db.prepare(
+					'SELECT id, email, username, avatar_url, role, totp_enabled, email_notifications, study_access FROM users WHERE id = ?'
+				).bind(userPayload.id).first();
+				if (!row) return jsonResponse({ error: 'User not found' }, 404);
+				const role = row.role || 'user';
+				return jsonResponse({
+					user: {
+						id: row.id,
+						email: row.email,
+						username: row.username,
+						avatar_url: row.avatar_url,
+						role,
+						study_access: (role === 'admin' || Number(row.study_access) !== 0) ? 1 : 0,
+						totp_enabled: !!row.totp_enabled,
+						email_notifications: row.email_notifications === 1
+					}
+				});
+			} catch (e) {
+				return handleError(e);
+			}
 		}
 
         const publicPaths = [
@@ -1012,6 +1060,7 @@ export default {
 						username: user.username,
 						avatar_url: user.avatar_url,
 						role: user.role || 'user',
+						study_access: ((user.role || 'user') === 'admin' || Number((user as any).study_access) !== 0) ? 1 : 0,
 						totp_enabled: !!user.totp_enabled,
 						email_notifications: user.email_notifications === 1
 					}
@@ -1084,6 +1133,7 @@ export default {
 						username: user.username,
 						avatar_url: user.avatar_url,
 						role: user.role || 'user',
+						study_access: ((user.role || 'user') === 'admin' || Number((user as any).study_access) !== 0) ? 1 : 0,
 						totp_enabled: !!user.totp_enabled,
 						email_notifications: user.email_notifications === 1
 					}
@@ -1413,7 +1463,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				if (userPayload.role !== 'admin') return jsonResponse({ error: 'Unauthorized' }, 403);
 
 				const body = await request.json() as any;
-				const { password, email, username, avatar_url, role, verified} = body;
+				const { password, email, username, avatar_url, role, verified, study_access } = body;
 
 				if (password && (password.length < 8 || password.length > 16)) return jsonResponse({ error: 'Password must be 8-16 characters' }, 400);
 
@@ -1454,6 +1504,10 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				if (role) {
     				await env.cforum_db.prepare('UPDATE users SET role = ? WHERE id = ?').bind(role, id).run();
 				}
+				// 单独开关「学习交流」分区访问权限
+				if (study_access !== undefined) {
+					await env.cforum_db.prepare('UPDATE users SET study_access = ? WHERE id = ?').bind(study_access ? 1 : 0, id).run();
+				}
 
 				// 更新验证状态
 				if (verified !== undefined) {
@@ -1482,7 +1536,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 					}
 				}
 				
-				await security.logAudit(userPayload.id, 'ADMIN_UPDATE_USER', 'user', id, { username, email, avatar_url, passwordChanged: !!password }, request);
+				await security.logAudit(userPayload.id, 'ADMIN_UPDATE_USER', 'user', id, { username, email, avatar_url, passwordChanged: !!password, study_access }, request);
 
 				return jsonResponse({ success: true });
 			} catch (e) {
@@ -1493,12 +1547,14 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		// GET /api/spaces —— 分区列表（含各分区帖子数）
 		if (url.pathname === '/api/spaces' && method === 'GET') {
 			try {
+				const viewerSpace = await optionalAuthUser(request);
+				const canStudySpace = await userCanStudy(viewerSpace);
 				const { results } = await env.cforum_db.prepare(
 					`SELECT space, COUNT(*) as count FROM posts GROUP BY space`
 				).all();
 				const counts: any = {};
 				for (const r of ((results || []) as any[])) counts[r.space] = Number(r.count || 0);
-				return jsonResponse(SPACES.map((sp) => ({ ...sp, count: counts[sp.key] || 0 })));
+				return jsonResponse(SPACES.filter((sp) => canStudySpace || sp.key !== 'study').map((sp) => ({ ...sp, count: counts[sp.key] || 0 })));
 			} catch (e) {
 				return handleError(e);
 			}
@@ -1507,10 +1563,18 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		// GET /api/categories
 		if (url.pathname === '/api/categories' && method === 'GET') {
 			try {
+				const viewerCats = await optionalAuthUser(request);
+				const canStudyCats = await userCanStudy(viewerCats);
 				const spaceFilter = (url.searchParams.get('space') || '').trim();
 				let catSql = 'SELECT * FROM categories';
 				const catParams: any[] = [];
-				if (spaceFilter) { catSql += ' WHERE space = ?'; catParams.push(normalizeSpace(spaceFilter)); }
+				if (spaceFilter) {
+					const wantedSpace = normalizeSpace(spaceFilter);
+					if (wantedSpace === 'study' && !canStudyCats) return zoneDeniedResponse();
+					catSql += ' WHERE space = ?'; catParams.push(wantedSpace);
+				} else if (!canStudyCats) {
+					catSql += " WHERE space = 'wt'";
+				}
 				catSql += ' ORDER BY created_at ASC';
 				const { results } = await env.cforum_db.prepare(catSql).bind(...catParams).all();
 				return jsonResponse(results);
@@ -1614,7 +1678,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				const userPayload = await authenticate(request);
 				if (userPayload.role !== 'admin') return jsonResponse({ error: 'Unauthorized' }, 403);
 
-				const { results } = await env.cforum_db.prepare('SELECT id, email, username, role, verified, created_at, avatar_url FROM users ORDER BY created_at DESC').all();
+				const { results } = await env.cforum_db.prepare('SELECT id, email, username, role, verified, created_at, avatar_url, study_access FROM users ORDER BY created_at DESC').all();
 				return jsonResponse(results);
 			} catch (e) {
 				return handleError(e);
@@ -1991,7 +2055,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				}*/
 
 				const { success, meta } = await env.cforum_db.prepare(
-					'INSERT INTO users (email, username, password, role, verified, verification_token) VALUES (?, ?, ?, "user",1, NULL)'
+					'INSERT INTO users (email, username, password, role, verified, verification_token, study_access) VALUES (?, ?, ?, "user",1, NULL, 0)'
 				).bind(email, username, passwordHash).run();
 
 				const userId = meta?.last_row_id;
@@ -2033,6 +2097,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 								username,
 								avatar_url: avatarUrl,
 								role: 'user',
+								study_access: 0,
 								totp_enabled: false,
 								email_notifications: false
 							}
@@ -2107,6 +2172,17 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				const offset = parseInt(url.searchParams.get('offset') || '0');
 				const categoryId = url.searchParams.get('category_id');
 				const spaceParam = (url.searchParams.get('space') || '').trim();
+				const viewerZone = await optionalAuthUser(request);
+				const canStudyZone = await userCanStudy(viewerZone);
+				let effectiveSpace = (spaceParam && SPACE_KEYS.indexOf(spaceParam) !== -1) ? spaceParam : '';
+				if (!canStudyZone) {
+					if (effectiveSpace === 'study') return zoneDeniedResponse();
+					effectiveSpace = 'wt';
+				}
+				if (categoryId && categoryId !== 'uncategorized' && !canStudyZone) {
+					const __cat: any = await env.cforum_db.prepare('SELECT space FROM categories WHERE id = ?').bind(categoryId).first();
+					if (__cat && normalizeSpace(__cat.space) === 'study') return zoneDeniedResponse();
+				}
 				const q = (url.searchParams.get('q') || url.searchParams.get('query') || '').trim();
 				const sortByRaw = (url.searchParams.get('sort_by') || 'time').trim().toLowerCase();
 				const sortDirRaw = (url.searchParams.get('sort_dir') || 'desc').trim().toLowerCase();
@@ -2140,10 +2216,10 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
                     }
                 }
 
-				if (spaceParam && SPACE_KEYS.indexOf(spaceParam) !== -1) {
+				if (effectiveSpace) {
 					conditions.push(`posts.space = ?`);
-					params.push(spaceParam);
-					countParams.push(spaceParam);
+					params.push(effectiveSpace);
+					countParams.push(effectiveSpace);
 				}
 
 				if (q) {
@@ -2220,6 +2296,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				).bind(postId).first();
 				
 				if (!post) return jsonResponse({ error: 'Post not found' }, 404);
+				if ((post as any).space === 'study' && !(await userCanStudy(viewer))) return zoneDeniedResponse();
 
 				try {
 					await env.cforum_db.prepare('UPDATE posts SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ?').bind(postId).run();
@@ -2258,12 +2335,15 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				if (hasInvisibleCharacters(title) || hasInvisibleCharacters(content)) return jsonResponse({ error: 'Title or content contains invalid invisible characters' }, 400);
 
 				// Check ownership or admin
-				const post = await env.cforum_db.prepare('SELECT author_id, content FROM posts WHERE id = ?').bind(postId).first();
+				const post: any = await env.cforum_db.prepare('SELECT author_id, content, space FROM posts WHERE id = ?').bind(postId).first();
 				if (!post) return jsonResponse({ error: 'Post not found' }, 404);
 
 				// Use userPayload for RBAC
 				if (post.author_id !== userPayload.id && userPayload.role !== 'admin') {
 					return jsonResponse({ error: 'Unauthorized' }, 403);
+				}
+				if (post.space === 'study' && !(await userCanStudy(userPayload))) {
+					return zoneDeniedResponse();
 				}
 
 				// Validate Lengths
@@ -2273,8 +2353,11 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 
 				// Validate Category
 				if (category_id) {
-					const category = await env.cforum_db.prepare('SELECT id FROM categories WHERE id = ?').bind(category_id).first();
+					const category: any = await env.cforum_db.prepare('SELECT id, space FROM categories WHERE id = ?').bind(category_id).first();
 					if (!category) return jsonResponse({ error: 'Category not found' }, 400);
+					if (normalizeSpace(category.space) === 'study' && !(await userCanStudy(userPayload))) {
+						return zoneDeniedResponse();
+					}
 				}
 
 				// Reclaim attachment objects the author dropped while editing.
@@ -2349,8 +2432,9 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				}
 
 				// 2. 验证帖子是否存在
-				const post = await env.cforum_db.prepare('SELECT id FROM posts WHERE id = ?').bind(postId).first();
+				const post: any = await env.cforum_db.prepare('SELECT id, space FROM posts WHERE id = ?').bind(postId).first();
 				if (!post) return jsonResponse({ error: '帖子不存在' }, 404);
+				if (post.space === 'study' && !(await userCanStudy(userPayload))) return zoneDeniedResponse();
 
 				// 3. 插入数据库
 				const { success } = await env.cforum_db.prepare(
@@ -2367,7 +2451,10 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		if (url.pathname.match(/^\/api\/posts\/\d+\/comments$/) && method === 'GET') {
 			const postId = url.pathname.split('/')[3];
 			try {
-				await authenticate(request); // 评论需登录后查看
+				const viewerCm = await authenticate(request); // 评论需登录后查看
+				const postRowCm: any = await env.cforum_db.prepare('SELECT space FROM posts WHERE id = ?').bind(postId).first();
+				if (!postRowCm) return jsonResponse({ error: '帖子不存在' }, 404);
+				if (postRowCm.space === 'study' && !(await userCanStudy(viewerCm))) return zoneDeniedResponse();
 				const { results } = await env.cforum_db.prepare(
 					`SELECT comments.*, users.username, users.avatar_url, users.role 
                      FROM comments 
@@ -2414,6 +2501,9 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			try {
 				const userPayload = await authenticate(request);
 				const userId = userPayload.id;
+				const postLikeRow: any = await env.cforum_db.prepare('SELECT space FROM posts WHERE id = ?').bind(postId).first();
+				if (!postLikeRow) return jsonResponse({ error: 'Post not found' }, 404);
+				if (postLikeRow.space === 'study' && !(await userCanStudy(userPayload))) return zoneDeniedResponse();
 
 				// Toggle like
 				const existing = await env.cforum_db.prepare(
@@ -2438,6 +2528,9 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			
 			try {
 				const userPayload = await authenticate(request);
+				const postLikeRowS: any = await env.cforum_db.prepare('SELECT space FROM posts WHERE id = ?').bind(postId).first();
+				if (!postLikeRowS) return jsonResponse({ error: 'Post not found' }, 404);
+				if (postLikeRowS.space === 'study' && !(await userCanStudy(userPayload))) return zoneDeniedResponse();
 				const existing = await env.cforum_db.prepare(
 					'SELECT id FROM likes WHERE post_id = ? AND user_id = ?'
 				).bind(postId, userPayload.id).first();
@@ -2456,7 +2549,8 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				// 发帖不再要求人机验证（仅注册/登录/找回密码保留）
 
 				const { title, content: rawContent, category_id, space: rawSpace } = body;
-				let space = normalizeSpace(rawSpace);
+				const canStudyPost = await userCanStudy(userPayload);
+				let space = rawSpace ? normalizeSpace(rawSpace) : (canStudyPost ? 'study' : 'wt');
 				let content = rawContent;
 				
 				if (!title || !content) {
@@ -2496,6 +2590,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 					if (!category) return jsonResponse({ error: 'Category not found' }, 400);
 					if (category.space) space = normalizeSpace(category.space);
 				}
+				if (!canStudyPost && space === 'study') return zoneDeniedResponse();
 
 				const { success } = await env.cforum_db.prepare(
 					'INSERT INTO posts (author_id, title, content, category_id, space) VALUES (?, ?, ?, ?, ?)'

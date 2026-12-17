@@ -164,6 +164,8 @@
   .badge.admin{background:var(--accent-soft);color:var(--accent);}
   .badge.verified{background:rgba(52,199,89,.16);color:#1F8A3B;}
   html[data-theme="dark"] .badge.verified{background:rgba(48,209,88,.18);color:#7EE787;}
+  .badge.locked{background:rgba(255,159,10,.16);color:#B25000;}
+  html[data-theme="dark"] .badge.locked{background:rgba(255,159,10,.2);color:#FFB340;}
   .chev{flex:0 0 auto;color:var(--text-3);}
   .empty{padding:26px 16px;text-align:center;font-size:13px;color:var(--text-2);}
   .row-title{font-size:15.5px;letter-spacing:-.2px;display:block;}
@@ -305,6 +307,7 @@
       <div class="fld"><label>头像链接</label><input id="eAvatar" placeholder="https://..."></div>
       <div class="fld"><label>新密码（留空不修改）</label><input id="ePassword" type="text" placeholder="至少 8 位"></div>
       <div class="fld"><label>角色</label><div class="seg" id="eRole"><button data-role="user">普通用户</button><button data-role="admin">管理员</button></div></div>
+      <div class="fld-sw"><span>可访问「学习交流」分区</span><div class="switch" id="eStudy"></div></div>
       <div class="fld-sw"><span>已验证邮箱</span><div class="switch" id="eVerified"></div></div>
       <button class="primary" id="editSave">保存修改</button>
       <button class="ghost" id="editResend">重发验证邮件</button>
@@ -689,8 +692,10 @@
         : '<div class="u-av">' + esc(initials(u.username || u.email)) + '</div>';
       var badgeAdmin = u.role === 'admin' ? '<span class="badge admin">管理员</span>' : '';
       var badgeVer = u.verified ? '<span class="badge verified">已验证</span>' : '';
+      var restricted = (u.role !== 'admin') && (u.study_access === undefined ? false : Number(u.study_access) === 0);
+      var badgeLock = restricted ? '<span class="badge locked">仅战雷</span>' : '';
       return '<div class="u-row" data-id="' + u.id + '">' + av +
-        '<div class="u-main"><div class="u-name">' + esc(u.username || '未命名') + badgeAdmin + badgeVer + '</div>' +
+        '<div class="u-main"><div class="u-name">' + esc(u.username || '未命名') + badgeAdmin + badgeLock + badgeVer + '</div>' +
         '<div class="u-mail">' + esc(u.email || '') + '</div></div>' +
         '<button class="mini mail" data-mail="' + u.id + '" title="私信该用户（邮箱）" aria-label="私信"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></button>' +
         '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></div>';
@@ -857,7 +862,7 @@
 
   /* ---------- 编辑用户 ---------- */
   var editWrap = document.getElementById('editWrap');
-  var editId = 0, editVerified = 0, editRole = 'user';
+  var editId = 0, editVerified = 0, editRole = 'user', editStudy = 1;
 
   function openEdit(u){
     editId = u.id;
@@ -867,7 +872,8 @@
     document.getElementById('ePassword').value = '';
     editRole = u.role || 'user';
     editVerified = u.verified ? 1 : 0;
-    paintRole(); paintVerified();
+    editStudy = (u.study_access === undefined ? 1 : (Number(u.study_access) !== 0 ? 1 : 0));
+    paintRole(); paintVerified(); paintStudy();
     document.getElementById('editWrap').classList.add('open');
   }
   function closeEdit(){ editWrap.classList.remove('open'); }
@@ -890,6 +896,14 @@
   document.getElementById('eVerified').addEventListener('click', function(){
     editVerified = editVerified ? 0 : 1; paintVerified();
   });
+  function paintStudy(){
+    var sw = document.getElementById('eStudy');
+    sw.classList.toggle('on', !!editStudy);
+    sw.setAttribute('aria-checked', editStudy ? 'true' : 'false');
+  }
+  document.getElementById('eStudy').addEventListener('click', function(){
+    editStudy = editStudy ? 0 : 1; paintStudy();
+  });
 
   document.getElementById('editSave').addEventListener('click', function(){
     hideAlert();
@@ -898,7 +912,7 @@
     var avatar = document.getElementById('eAvatar').value.trim();
     var password = document.getElementById('ePassword').value;
     if(password && password.length < 8){ showAlert('新密码至少 8 位'); return; }
-    var payload = { email: email || undefined, username: username || undefined, avatar_url: avatar, password: password || undefined, role: editRole, verified: editVerified };
+    var payload = { email: email || undefined, username: username || undefined, avatar_url: avatar, password: password || undefined, role: editRole, verified: editVerified, study_access: editStudy };
     var b = this; b.disabled = true; b.textContent = '提交中…';
     jpost('/admin/users/' + editId + '/update', payload).then(function(){
       closeEdit(); ok('用户已更新'); loadUsers();

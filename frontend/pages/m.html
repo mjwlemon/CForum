@@ -826,6 +826,28 @@
     var bs = document.querySelectorAll('#zonebar button');
     for(var i=0;i<bs.length;i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-val') === S.space);
   }
+  /* 分区权限：只有管理员、或管理员在后台单独开启「学习交流」权限的登录用户可用；访客与新注册用户仅见「战争雷霆 MOD」 */
+  function canStudy(){
+    var u = currentUser();
+    if(!u) return false;
+    if(u.role === 'admin') return true;
+    if(u.study_access === undefined) return true; /* 兼容旧缓存：老用户保留权限，稍后 /api/auth/me 会刷新 */
+    return Number(u.study_access) !== 0;
+  }
+  function applyZoneAccess(){
+    var ok = canStudy();
+    var zb = document.getElementById('zonebar');
+    if(zb) zb.style.display = ok ? '' : 'none';
+    if(!ok){
+      if(S.space !== 'wt'){
+        S.space = 'wt';
+        S.cats = null; S.catsSpace = null; S.pickCat = null;
+        S.q = ''; S.offset = 0; S.posts = []; S.total = 0;
+      }
+      try{ localStorage.setItem('cforum-zone', 'wt'); }catch(e){}
+    }
+    syncZones();
+  }
 
   function parseHash(){
     var h = (location.hash || '#/').replace(/^#/,'');
@@ -1434,6 +1456,7 @@
     }
 
     if(act === 'zone'){
+      if(val === 'study' && !canStudy()){ toast('你暂时没有「学习交流」分区的访问权限，请联系管理员开通'); return; }
       if(S.space === val) return;
       S.space = val;
       try{ localStorage.setItem('cforum-zone', val); }catch(e){}
@@ -1783,25 +1806,39 @@
 
   applyTheme();
   syncAvatar();
+  applyZoneAccess();
   syncZones();
 
-  window.addEventListener('hashchange', route);
-  route();
+  function startApp(){
+    window.addEventListener('hashchange', route);
+    route();
 
-  /* 预取板块与登录信息 */
-  loadCats().then(function(){
-    if(lastRoute === '/') return;
-    if(lastRoute === '/new'){
-      var pk = document.getElementById('fPick');
-      if(pk && S.cats){
-        var html = '';
-        for(var i=0;i<S.cats.length;i++){
-          html += '<button data-act="pickCat" data-val="'+S.cats[i].id+'" class="'+(S.pickCat===S.cats[i].id?'on':'')+'">'+esc(S.cats[i].name)+'</button>';
+    /* 预取板块与登录信息 */
+    loadCats().then(function(){
+      if(lastRoute === '/') return;
+      if(lastRoute === '/new'){
+        var pk = document.getElementById('fPick');
+        if(pk && S.cats){
+          var html = '';
+          for(var i=0;i<S.cats.length;i++){
+            html += '<button data-act="pickCat" data-val="'+S.cats[i].id+'" class="'+(S.pickCat===S.cats[i].id?'on':'')+'">'+esc(S.cats[i].name)+'</button>';
+          }
+          pk.innerHTML = html;
         }
-        pk.innerHTML = html;
       }
-    }
-  });
+    });
+  }
+  if(token()){
+    api('/api/auth/me').then(function(d){
+      if(d && d.user){
+        try{ localStorage.setItem('user', JSON.stringify(d.user)); }catch(e){}
+        syncAvatar();
+        applyZoneAccess();
+      }
+    }).catch(function(){}).then(startApp);
+  } else {
+    startApp();
+  }
 })();
 </script>
 <aside id="wopTool" class="collapsed" aria-label="WOP 升级助手">

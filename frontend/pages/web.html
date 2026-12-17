@@ -888,6 +888,27 @@
     var bs = document.querySelectorAll('#zones button');
     for(var i=0;i<bs.length;i++) bs[i].classList.toggle('on', bs[i].getAttribute('data-val') === S.space);
   }
+  /* 分区权限：只有管理员、或管理员在后台单独开启「学习交流」权限的登录用户可用；访客与新注册用户仅见「战争雷霆 MOD」 */
+  function canStudy(){
+    if(!ME) return false;
+    if(ME.role === 'admin') return true;
+    if(ME.study_access === undefined) return true; /* 兼容旧缓存：老用户保留权限，稍后 /api/auth/me 会刷新 */
+    return Number(ME.study_access) !== 0;
+  }
+  function applyZoneAccess(){
+    var ok = canStudy();
+    var zbox = document.getElementById('zones');
+    if(zbox) zbox.style.display = ok ? '' : 'none';
+    if(!ok){
+      if(S.space !== 'wt'){
+        S.space = 'wt';
+        LIVE.posts=[]; LIVE.allPosts=[]; LIVE.cats=[]; LIVE.boardPosts=[]; LIVE.boardTotal=0; LIVE.q=''; LIVE.err=null;
+        POSTS=[]; BOARDS=[];
+      }
+      try{ localStorage.setItem('cforum-zone', 'wt'); }catch(e){}
+    }
+    syncZones();
+  }
 
   try{
     var sv = JSON.parse(localStorage.getItem('cforum-web')||'{}');
@@ -1314,6 +1335,7 @@
       return;
     }
     if(act==='zone'){
+      if(val === 'study' && !canStudy()){ toast('你暂时没有「学习交流」分区的访问权限，请联系管理员开通'); return; }
       if(S.space===val) return;
       S.space=val;
       try{ localStorage.setItem('cforum-zone', val); }catch(err){}
@@ -2609,11 +2631,26 @@
     try{ location.replace('/' + (location.hash || '')); }catch(e){}
   }
   renderUserChip();
+  applyZoneAccess();
   syncZones();
-  bootRoute();
-  loadCats();
-  loadPosts().then(function(){ render(); });
-  if(S.route === 'messages') loadMsgs();
+  function startWebData(){
+    bootRoute();
+    loadCats();
+    loadPosts().then(function(){ render(); });
+    if(S.route === 'messages') loadMsgs();
+  }
+  if(TOKEN){
+    api('/api/auth/me', { silent: true }).then(function(d){
+      if(d && d.user){
+        ME = d.user;
+        try{ localStorage.setItem('user', JSON.stringify(d.user)); }catch(e){}
+        applyZoneAccess();
+        renderUserChip();
+      }
+    }).catch(function(){}).then(startWebData);
+  } else {
+    startWebData();
+  }
 
 
   render();
