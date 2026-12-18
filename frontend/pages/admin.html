@@ -185,13 +185,7 @@
   html[data-bgfx="grain"] .bgfx-noise{opacity:.2;}
   html[data-theme="dark"][data-bgfx="grain"] .bgfx-noise{opacity:.3;}
 
-  .bg-top-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--text-2);font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:-.1px;cursor:pointer;transition:background .16s,color .16s,transform .16s;-webkit-tap-highlight-color:transparent;}
-  .bg-top-btn:hover{background:var(--fill);color:var(--text);}
-  .bg-top-btn:active{transform:scale(.95);}
-  .bg-top-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-  .bg-top-btn svg{width:18px;height:18px;flex:0 0 auto;}
-  @media (max-width:440px){.bg-top-btn{width:34px;padding:0;justify-content:center;}.bg-top-btn .bg-top-label{display:none;}}
-
+  
   .bg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   .bg-opt{min-width:0;display:flex;flex-direction:column;gap:6px;padding:6px;border:1.5px solid transparent;border-radius:12px;background:var(--fill);color:var(--text-2);font-family:inherit;text-align:left;cursor:pointer;transition:border-color .18s,background .18s,color .18s,transform .18s;-webkit-tap-highlight-color:transparent;}
   .bg-opt:hover{background:var(--card);color:var(--text);}
@@ -212,8 +206,7 @@
   .bg-sec-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
   .bg-sec-hd b{font-size:11px;font-weight:600;color:var(--text-3);}
   .bg-hint{margin:8px 2px 0;font-size:11px;line-height:1.5;color:var(--text-3);}
-  .bg-active{color:var(--accent) !important;background:var(--accent-soft) !important;}
-  .pop-sec{display:block;padding:12px 0 0;margin-top:2px;border-top:1px solid var(--line-soft);}
+    .pop-sec{display:block;padding:12px 0 0;margin-top:2px;border-top:1px solid var(--line-soft);}
   @media (prefers-reduced-motion:reduce){.bgfx-orb{animation:none !important;}}
 
   /* 登录/注册/设置/后台：背景层位于 .page 内、内容之下 */
@@ -232,8 +225,7 @@
   <header class="top">
     <a class="brand" href="/"><span class="logo">CF</span><span class="name">CForum</span></a>
     <div class="top-actions">
-      <button class="ibtn" id="bgBtn" type="button" data-bg-open="sheet" aria-label="页面背景" aria-haspopup="dialog" title="页面背景"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.6"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.6"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.6"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.6"/></svg></button>
-      <button class="ibtn" id="themeBtn" aria-label="外观与配色">
+      <button class="ibtn" id="themeBtn" aria-label="外观与背景">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.6"/><circle cx="8.8" cy="9.6" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.2" cy="9.6" r="1.15" fill="currentColor" stroke="none"/><circle cx="8.8" cy="14.6" r="1.15" fill="currentColor" stroke="none"/></svg>
       </button>
       <a class="back" href="/">返回</a>
@@ -460,7 +452,7 @@
   <div class="sheet-scrim" id="scrim"></div>
   <div class="sheet">
     <div class="grip"></div>
-    <div class="sheet-head"><h3>外观与配色</h3><button class="sheet-done" id="done">完成</button></div>
+    <div class="sheet-head"><h3>外观与背景</h3><button class="sheet-done" id="done">完成</button></div>
     <div class="sheet-sec"><div class="sheet-label">强调色</div><div class="swatches" id="swatches"></div></div>
     <div class="sheet-sec"><div class="sheet-label">自定义</div><label class="custom-row"><span>从色环取任意颜色</span><input type="color" id="cpicker"></label></div>
     <div class="sheet-sec"><div class="sheet-label">模式</div><div class="seg" id="themeSeg"><button data-val="light">浅色</button><button data-val="dark">深色</button><button data-val="auto">跟随系统</button></div></div>
@@ -1057,7 +1049,7 @@
   var KEY='cforum-bg';
   function valid(v){ return Object.prototype.hasOwnProperty.call(MODES,v) ? v : 'plain'; }
   var cur=(function(){ try{ return valid(localStorage.getItem(KEY)||'plain'); }catch(e){ return 'plain'; } })();
-  var returnFocus=null;
+  var lastTrigger=null;
   function sync(){
     document.documentElement.setAttribute('data-bgfx',cur);
     var opts=document.querySelectorAll('[data-bgfx-opt]');
@@ -1066,7 +1058,6 @@
       opts[i].setAttribute('aria-pressed', on?'true':'false');
     }
     var now=document.getElementById('bgNow'); if(now) now.textContent=MODES[cur];
-    var btn=document.getElementById('bgBtn'); if(btn){ btn.title='页面背景：'+MODES[cur]; btn.classList.toggle('bg-active', cur!=='plain'); }
   }
   function set(v){
     cur=valid(v);
@@ -1074,24 +1065,15 @@
     sync();
   }
   document.addEventListener('click', function(e){
+    var trig=e.target.closest ? e.target.closest('#themeBtn, [data-act="openSheet"]') : null;
+    if(trig) lastTrigger=trig;
     var opt=e.target.closest ? e.target.closest('[data-bgfx-opt]') : null;
     if(opt){ set(opt.getAttribute('data-bgfx-opt')); return; }
-    var opener=e.target.closest ? e.target.closest('[data-bg-open="sheet"]') : null;
-    if(opener){
-      var wrap=document.getElementById('sheetWrap'); if(!wrap) return;
-      returnFocus=opener;
-      wrap.classList.add('open');
-      var scroller=wrap.querySelector('.sheet');
-      var sec=document.getElementById('bgSec');
-      var reduce=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if(scroller && sec){ setTimeout(function(){ var top=Math.max(0,sec.offsetTop-10); try{ scroller.scrollTo({top:top,behavior:reduce?'auto':'smooth'}); }catch(err){ scroller.scrollTop=top; } }, 130); }
-      return;
-    }
     var closer=e.target.closest ? e.target.closest('.sheet-wrap .sheet-scrim, .sheet-wrap .sheet-done, .sheet-wrap [data-act="closeSheet"]') : null;
     if(closer){
       var w=closer.closest('.sheet-wrap');
-      if(w && w.id==='sheetWrap' && returnFocus){
-        var f=returnFocus; returnFocus=null;
+      if(w && w.id==='sheetWrap' && lastTrigger){
+        var f=lastTrigger; lastTrigger=null;
         setTimeout(function(){ try{ f.focus({preventScroll:true}); }catch(err){ try{ f.focus(); }catch(e2){} } }, 60);
       }
     }
@@ -1101,7 +1083,7 @@
     var wrap=document.getElementById('sheetWrap');
     if(!wrap || !wrap.classList.contains('open')) return;
     wrap.classList.remove('open');
-    if(returnFocus){ var f=returnFocus; returnFocus=null; try{ f.focus({preventScroll:true}); }catch(err){ try{ f.focus(); }catch(e2){} } }
+    if(lastTrigger){ var f=lastTrigger; lastTrigger=null; try{ f.focus({preventScroll:true}); }catch(err){ try{ f.focus(); }catch(e2){} } }
   });
   window.addEventListener('storage', function(e){
     if(e.key!==KEY) return;
