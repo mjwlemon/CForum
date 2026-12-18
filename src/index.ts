@@ -7,6 +7,7 @@ import { Security, UserPayload } from './security';
 
 let messagesTableReady = false;
 let schemaColsReady = false;
+let schemaReady = false;
 
 // ===== 分区（Space）：站点顶层分流，两个社区内容互不混杂，用户可自行切换 =====
 const SPACES = [
@@ -413,10 +414,10 @@ export default {
 		}
 
 		// Helper to return JSON response with CORS
-		const jsonResponse = (data: any, status = 200) => {
+		const jsonResponse = (data: any, status = 200, extraHeaders: Record<string, string> = {}) => {
 			return Response.json(data, {
 				status,
-				headers: corsHeaders,
+				headers: { ...corsHeaders, ...extraHeaders },
 			});
 		};
 
@@ -484,9 +485,11 @@ export default {
 
 		// Ensure the database schema exists before anything else.
 		const ensureSchema = async () => {
+			if (schemaReady) return;
 			try {
 				await env.cforum_db.prepare('SELECT 1 FROM posts LIMIT 1').first();
 				await ensureZoneColumns();
+				schemaReady = true;
 				return;
 			} catch (err: any) {
 				console.warn('Database schema missing, initializing', err);
@@ -591,6 +594,7 @@ export default {
 			// verify posts table exists now
 			try {
 				await env.cforum_db.prepare('SELECT 1 FROM posts LIMIT 1').first();
+				schemaReady = true;
 			} catch (e) {
 				console.error('Failed to verify posts table after init', e);
 			}
@@ -611,7 +615,7 @@ export default {
 		}
 
 		// authentication helper - throws on failure
-		const authenticate = async (req: Request) => {
+		const authenticateDetail = async (req: Request) => {
 			const authHeader = req.headers.get('Authorization');
 			const bearer = (authHeader && authHeader.startsWith('Bearer ')) ? authHeader.slice(7).trim() : '';
 			const detail = await security.verifyDetailed(bearer);
@@ -620,13 +624,15 @@ export default {
 				err.code = detail.code || 'UNAUTHORIZED';
 				throw err;
 			}
-			return detail.user;
+			return detail;
 		};
+		const authenticate = async (req: Request) => (await authenticateDetail(req)).user;
 
 		// 分区访问控制：仅管理员或经管理员单独开启 study_access 的用户可访问「学习交流」；其余（含新注册用户与访客）只能看「战争雷霆 MOD」
 		const userCanStudy = async (u: any): Promise<boolean> => {
 			if (!u) return false;
 			if (u.role === 'admin') return true;
+			if (u.study_access !== undefined && u.study_access !== null) return Number(u.study_access) !== 0;
 			try {
 				const row: any = await env.cforum_db.prepare('SELECT study_access FROM users WHERE id = ?').bind(u.id).first();
 				return row ? Number(row.study_access) !== 0 : false;
@@ -638,7 +644,13 @@ export default {
 			if (!bearer) return null;
 			try {
 				const detail = await security.verifyDetailed(bearer);
-				return (detail.ok && detail.user) ? detail.user : null;
+				if (!detail.ok || !detail.user) return null;
+				if (detail.profile) {
+					(detail.user as any).study_access = detail.profile.study_access;
+					(detail.user as any).username = detail.profile.username;
+					(detail.user as any).avatar_url = detail.profile.avatar_url;
+				}
+				return detail.user;
 			} catch (e) { return null; }
 		};
 		const zoneDeniedResponse = () => jsonResponse({ error: '你暂时没有「学习交流」分区的访问权限，请联系管理员开通', code: 'ZONE_FORBIDDEN' }, 403);
@@ -670,10 +682,10 @@ export default {
 		// GET /api/auth/me —— 返回当前登录用户最新资料与分区权限（管理员调整权限后刷新即可生效）
 		if (url.pathname === '/api/auth/me' && method === 'GET') {
 			try {
-				const userPayload = await authenticate(request);
-				const row: any = await env.cforum_db.prepare(
+				const detail = await authenticateDetail(request);
+				const row: any = detail.profile || await env.cforum_db.prepare(
 					'SELECT id, email, username, avatar_url, role, totp_enabled, email_notifications, study_access FROM users WHERE id = ?'
-				).bind(userPayload.id).first();
+				).bind(detail.user.id).first();
 				if (!row) return jsonResponse({ error: 'User not found' }, 404);
 				const role = row.role || 'user';
 				return jsonResponse({
@@ -719,10 +731,7 @@ export default {
 		// GET /api/config
 		if (url.pathname === '/api/config' && method === 'GET') {
 			try {
-				const [setting, userCount] = await Promise.all([
-					env.cforum_db.prepare("SELECT value FROM settings WHERE key = 'turnstile_enabled'").first<DBSetting>(),
-					env.cforum_db.prepare('SELECT COUNT(*) as count FROM users').first('count')
-				]);
+				const setting = await env.cforum_db.prepare("SELECT value FROM settings WHERE key = 'turnstile_enabled'").first<DBSetting>();
 				
 				// 只有数据库设置为启用，且两个环境变量都配置时，才启用 Turnstile
 				const dbEnabled = setting ? setting.value === '1' : false;
@@ -734,9 +743,8 @@ export default {
 				return jsonResponse({
 					turnstile_enabled: turnstileFullyConfigured,
 					turnstile_site_key: siteKey,
-					user_count: userCount || 0,
 					jwt_secret_configured: !!env.JWT_SECRET && String(env.JWT_SECRET).length >= 32
-				});
+				}, 200, { 'Cache-Control': 'public, max-age=15, stale-while-revalidate=60' });
 			} catch (e) {
 				return handleError(e);
 			}
@@ -1667,13 +1675,17 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		// GET /api/categories
 		if (url.pathname === '/api/categories' && method === 'GET') {
 			try {
-				const viewerCats = await optionalAuthUser(request);
-				const canStudyCats = await userCanStudy(viewerCats);
 				const spaceFilter = (url.searchParams.get('space') || '').trim();
+				const wantedSpace = spaceFilter ? normalizeSpace(spaceFilter) : '';
+				let canStudyCats = false;
+				// 显式请求战争雷霆分区时结果对所有访客一致，无需校验登录态或查询权限
+				if (wantedSpace !== 'wt') {
+					const viewerCats = await optionalAuthUser(request);
+					canStudyCats = await userCanStudy(viewerCats);
+				}
 				let catSql = 'SELECT * FROM categories';
 				const catParams: any[] = [];
-				if (spaceFilter) {
-					const wantedSpace = normalizeSpace(spaceFilter);
+				if (wantedSpace) {
 					if (wantedSpace === 'study' && !canStudyCats) return zoneDeniedResponse();
 					catSql += ' WHERE space = ?'; catParams.push(wantedSpace);
 				} else if (!canStudyCats) {
@@ -2272,14 +2284,19 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		// GET /posts
 		if (url.pathname === '/api/posts' && method === 'GET') {
 			try {
-				const limit = parseInt(url.searchParams.get('limit') || '20');
-				const offset = parseInt(url.searchParams.get('offset') || '0');
+				const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit') || '20') || 20));
+				const offset = parseInt(url.searchParams.get('offset') || '0') || 0;
 				const categoryId = url.searchParams.get('category_id');
 				const spaceParam = (url.searchParams.get('space') || '').trim();
 				const viewerZone = await optionalAuthUser(request);
-				const canStudyZone = await userCanStudy(viewerZone);
+				// 列表只看战争雷霆分区且未指定板块时无需查 study_access，减少一次 D1 往返
+				const needsStudyCheck = !(spaceParam === 'wt' && (!categoryId || categoryId === 'uncategorized'));
+				let canStudyZone = false;
+				if (needsStudyCheck) canStudyZone = await userCanStudy(viewerZone);
 				let effectiveSpace = (spaceParam && SPACE_KEYS.indexOf(spaceParam) !== -1) ? spaceParam : '';
-				if (!canStudyZone) {
+				if (spaceParam === 'wt') {
+					effectiveSpace = 'wt';
+				} else if (!canStudyZone) {
 					if (effectiveSpace === 'study') return zoneDeniedResponse();
 					effectiveSpace = 'wt';
 				}
@@ -2355,15 +2372,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
                     env.cforum_db.prepare(countQuery).bind(...countParams).first()
                 ]);
 
-				const authHeaderL = request.headers.get('Authorization');
-				const bearerL = (authHeaderL && authHeaderL.startsWith('Bearer ')) ? authHeaderL.slice(7).trim() : '';
-				let viewerOk = false;
-				if (bearerL) {
-					try {
-						const vd = await security.verifyDetailed(bearerL);
-						viewerOk = !!vd.ok;
-					} catch (e2) { viewerOk = false; }
-				}
+				const viewerOk = !!viewerZone;
 				const rowsL = (postsResult.results || []) as any[];
 				const outPosts = viewerOk ? rowsL : rowsL.map((p: any) => ({
 					...p,
@@ -2723,6 +2732,16 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				redirectUrl.pathname = '/post';
 				redirectUrl.search = `?id=${postAltMatch[1]}`;
 				return Response.redirect(redirectUrl.toString(), 302);
+			}
+			// 根路径按设备直接分发到桌面/移动页面，避免先下载整页 index.html 再跳转
+			if (pathname === '/' && (env as any).ASSETS?.fetch) {
+				const ua = request.headers.get('user-agent') || '';
+				const mobileUa = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|Windows Phone/i.test(ua);
+				const forceMobile = /[?&]mobile=1(?:&|$)/.test(url.search);
+				const pageUrl = new URL(request.url);
+				pageUrl.pathname = (mobileUa || forceMobile) ? '/m' : '/web';
+				const pageRes = await (env as any).ASSETS.fetch(new Request(pageUrl, request));
+				if (pageRes.status !== 404) return pageRes;
 			}
 			// /board/3 → /board?id=3（板块详情，独立页面）
 			const boardMatch = pathname.match(/^\/board\/([^/]+)$/);

@@ -9,11 +9,23 @@ export interface UserPayload {
     email: string;
 }
 
+export interface UserProfile {
+    id: number;
+    email: string;
+    username: string;
+    avatar_url: string | null;
+    role: string | null;
+    study_access: number | null;
+    totp_enabled: number | null;
+    email_notifications: number | null;
+}
+
 export interface VerifyDetail {
     ok: boolean;
     code?: string;
     user?: UserPayload;
     exp?: number;
+    profile?: UserProfile | null;
 }
 
 export class Security {
@@ -73,7 +85,7 @@ export class Security {
 
         const now = Math.floor(Date.now() / 1000);
         const session = await this.env.cforum_db
-            .prepare('SELECT user_id, expires_at FROM sessions WHERE jti = ?')
+            .prepare('SELECT s.user_id, s.expires_at, u.id AS u_id, u.email AS u_email, u.username AS u_username, u.avatar_url AS u_avatar_url, u.role AS u_role, u.study_access AS u_study_access, u.totp_enabled AS u_totp_enabled, u.email_notifications AS u_email_notifications FROM sessions s LEFT JOIN users u ON u.id = s.user_id WHERE s.jti = ?')
             .bind(jti)
             .first();
 
@@ -111,7 +123,18 @@ export class Security {
             } catch (e) { /* ignore */ }
         }
 
-        return { ok: true, user: { id, role, email }, exp };
+        const profile: UserProfile | null = session && session.u_id !== null && session.u_id !== undefined ? {
+            id: Number(session.u_id),
+            email: String(session.u_email || ''),
+            username: String(session.u_username || ''),
+            avatar_url: session.u_avatar_url ?? null,
+            role: session.u_role !== null && session.u_role !== undefined ? String(session.u_role) : null,
+            study_access: session.u_study_access !== null && session.u_study_access !== undefined ? Number(session.u_study_access) : null,
+            totp_enabled: session.u_totp_enabled !== null && session.u_totp_enabled !== undefined ? Number(session.u_totp_enabled) : null,
+            email_notifications: session.u_email_notifications !== null && session.u_email_notifications !== undefined ? Number(session.u_email_notifications) : null
+        } : null;
+
+        return { ok: true, user: { id, role, email }, exp, profile };
     }
 
     async verifyToken(token: string): Promise<UserPayload | null> {

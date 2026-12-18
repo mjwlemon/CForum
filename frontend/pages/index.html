@@ -1102,20 +1102,26 @@
   async function loadPosts(append){
     if(S.loading) return;
     S.loading = true; S.err = null;
+    var reqSpace = S.space;
+    var mySeq = (S._loadSeq = (S._loadSeq || 0) + 1);
     if(!append){ S.offset = 0; if(!S.posts.length) paintPosts(); }
-    var qs = '?limit=15&offset='+S.offset+'&sort_by='+encodeURIComponent(S.sort)+'&space='+encodeURIComponent(S.space);
+    var qs = '?limit=15&offset='+S.offset+'&sort_by='+encodeURIComponent(S.sort)+'&space='+encodeURIComponent(reqSpace);
     if(S.q) qs += '&q='+encodeURIComponent(S.q);
     try{
       var data = await api('/api/posts'+qs);
+      if(mySeq !== S._loadSeq || reqSpace !== S.space) return;
       var list = (data && data.posts) || [];
       S.total = Number((data && data.total) || 0);
       S.posts = append ? S.posts.concat(list) : list;
       S.offset = S.posts.length;
     }catch(e){
+      if(mySeq !== S._loadSeq || reqSpace !== S.space) return;
       S.err = e.message || '加载失败';
     }finally{
-      S.loading = false;
-      paintPosts();
+      if(mySeq === S._loadSeq){
+        S.loading = false;
+        if(reqSpace === S.space) paintPosts();
+      }
     }
   }
 
@@ -1154,11 +1160,14 @@
 
   async function loadCats(force){
     if(S.cats && !force && S.catsSpace === S.space) return S.cats;
+    var reqSpace = S.space;
     try{
-      var data = await api('/api/categories?space='+encodeURIComponent(S.space));
+      var data = await api('/api/categories?space='+encodeURIComponent(reqSpace));
+      if(reqSpace !== S.space) return S.cats;
       S.cats = Array.isArray(data) ? data : [];
-      S.catsSpace = S.space;
+      S.catsSpace = reqSpace;
     }catch(e){
+      if(reqSpace !== S.space) return S.cats;
       S.cats = [];
       toast(e.message || '板块加载失败');
     }
@@ -2046,6 +2055,7 @@
       if(val === 'study' && !canStudy()){ toast('你暂时没有「学习交流」分区的访问权限，请联系管理员开通'); return; }
       if(S.space === val) return;
       S.space = val;
+      S._loadSeq = (S._loadSeq || 0) + 1; S.loading = false;
       try{ localStorage.setItem('cforum-zone', val); }catch(e){}
       S.cats = null; S.catsSpace = null; S.pickCat = null;
       S.q = ''; S.offset = 0; S.posts = []; S.total = 0; S.err = null;
@@ -2446,20 +2456,30 @@
       }
     });
   }
-  if(token()){
+  function refreshMe(){
+    if(!token()) return;
     api('/api/auth/me').then(function(d){
       if(d && d.user){
         try{ localStorage.setItem('user', JSON.stringify(d.user)); }catch(e){}
         syncAvatar();
+        var prevSpace = S.space;
         applyZoneAccess();
+        if(prevSpace !== S.space){
+          S._loadSeq = (S._loadSeq || 0) + 1; S.loading = false;
+          S.cats = null; S.catsSpace = null; S.pickCat = null;
+          S.q = ''; S.offset = 0; S.posts = []; S.total = 0; S.err = null;
+          loadCats(true);
+          if(location.hash && location.hash !== '#/' && location.hash !== '#'){ location.hash = '#/'; }
+          else { route(); }
+        }
       }
-    }).catch(function(){}).then(startApp);
-  } else {
-    startApp();
+    }).catch(function(){});
   }
+  /* 先用本地缓存立即渲染，用户资料与分区权限在后台刷新，避免首屏被 /api/auth/me 阻塞 */
+  startApp();
+  refreshMe();
 })();
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"5d3a64bb6e3a42f591222b1071b068ea","r":1,"spa":2}' crossorigin="anonymous"></script>
 <aside id="wopTool" class="collapsed" aria-label="WOP 升级助手">
   <div class="wop-head" id="wopHead">
     <span class="wop-ic">↑</span>

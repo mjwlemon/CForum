@@ -1630,7 +1630,9 @@
 
   /* ===================== 加载 ===================== */
   function loadCats(){
-    return api('/api/categories?space=' + encodeURIComponent(S.space)).then(function(d){
+    var reqSpace = S.space;
+    return api('/api/categories?space=' + encodeURIComponent(reqSpace)).then(function(d){
+      if(reqSpace !== S.space) return;
       LIVE.cats = Array.isArray(d) ? d : [];
       BOARDS = LIVE.cats.map(mapCat);
       var hit = false;
@@ -1638,7 +1640,7 @@
       if (!hit) S.composeBoard = BOARDS.length ? BOARDS[0].id : 0;
       renderNavBoards();
       countByCat();
-      if(S.route === 'home' || S.route === 'boards') render();
+      if(reqSpace === S.space && (S.route === 'home' || S.route === 'boards')) render();
     }).catch(function(){});
   }
 
@@ -1703,8 +1705,10 @@
 
   function loadPosts(){
     LIVE.loading = true;
-    return api('/api/posts?limit=100&sort_by=' + encodeURIComponent(LIVE.sort) + '&space=' + encodeURIComponent(S.space) + (LIVE.q ? '&q=' + encodeURIComponent(LIVE.q) : ''))
+    var reqSpace = S.space;
+    return api('/api/posts?limit=100&sort_by=' + encodeURIComponent(LIVE.sort) + '&space=' + encodeURIComponent(reqSpace) + (LIVE.q ? '&q=' + encodeURIComponent(LIVE.q) : ''))
       .then(function(d){
+        if(reqSpace !== S.space) return;
         var list = (d && d.posts) || [];
         LIVE.allPosts = list;
         countByCat();
@@ -1713,8 +1717,8 @@
         LIVE.total = Number((d && d.total) || POSTS.length);
         LIVE.err = null;
       })
-      .catch(function(e){ LIVE.err = e.message || '加载失败'; POSTS = []; })
-      .then(function(){ LIVE.loading = false; if(S.route === 'home') render(); });
+      .catch(function(e){ if(reqSpace === S.space){ LIVE.err = e.message || '加载失败'; POSTS = []; } })
+      .then(function(){ if(reqSpace !== S.space) return; LIVE.loading = false; if(S.route === 'home') render(); });
   }
 
   function loadBoard(id){
@@ -2677,7 +2681,7 @@
 
   /* ===================== 启动 ===================== */
   if(window.innerWidth < 900 && !/[?&]desk=1/.test(location.search)){
-    try{ location.replace('/' + (location.hash || '')); }catch(e){}
+    try{ location.replace('/m' + (location.hash || '')); }catch(e){}
   }
   renderUserChip();
   applyZoneAccess();
@@ -2688,18 +2692,31 @@
     loadPosts().then(function(){ render(); });
     if(S.route === 'messages') loadMsgs();
   }
-  if(TOKEN){
+  function refreshMe(){
+    if(!TOKEN) return;
     api('/api/auth/me', { silent: true }).then(function(d){
       if(d && d.user){
         ME = d.user;
         try{ localStorage.setItem('user', JSON.stringify(d.user)); }catch(e){}
+        var prevSpace = S.space;
         applyZoneAccess();
         renderUserChip();
+        if(prevSpace !== S.space){
+          S.route='home'; S.board=0; S.seg=0; S.composeBoard=0;
+          LIVE.posts=[]; LIVE.allPosts=[]; LIVE.cats=[]; LIVE.boardPosts=[]; LIVE.boardTotal=0; LIVE.q=''; LIVE.err=null;
+          POSTS=[]; BOARDS=[];
+          syncHash(); render();
+          loadCats();
+          loadPosts().then(function(){ render(); });
+        } else {
+          render();
+        }
       }
-    }).catch(function(){}).then(startWebData);
-  } else {
-    startWebData();
+    }).catch(function(){});
   }
+  /* 先用本地缓存立即渲染，用户资料与分区权限在后台刷新，避免首屏被 /api/auth/me 阻塞 */
+  startWebData();
+  refreshMe();
 
 
   render();
