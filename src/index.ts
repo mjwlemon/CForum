@@ -917,6 +917,112 @@ export default {
 			}
 		}
 
+		// POST /api/contact/owner (logged-in user sends an email to the site owner)
+		if (url.pathname === '/api/contact/owner' && method === 'POST') {
+			try {
+				const userPayload = await authenticate(request);
+				const user = await env.cforum_db
+					.prepare('SELECT id, email, username FROM users WHERE id = ?')
+					.bind(userPayload.id)
+					.first<{ id: number; email?: string; username?: string }>();
+				if (!user) return jsonResponse({ error: '账号不存在，请重新登录' }, 401);
+				if (!user.email) return jsonResponse({ error: '当前账号没有可用邮箱，请先在设置中绑定邮箱' }, 400);
+
+				const body = await request.json() as any;
+				const rawSubject = String(body?.subject || '').trim();
+				if (rawSubject.length > 80) return jsonResponse({ error: '标题最多 80 字' }, 400);
+				const subject = rawSubject.replace(/[\r\n]+/g, ' ');
+				const content = String(body?.content || '').trim();
+				if (isVisuallyEmpty(content) || content.length < 4) return jsonResponse({ error: '内容太短，请多写几个字' }, 400);
+				if (content.length > 3000) return jsonResponse({ error: '内容最多 3000 字' }, 400);
+				if (hasControlCharacters(subject) || hasControlCharacters(content)) return jsonResponse({ error: '内容包含不支持的字符' }, 400);
+
+				await ensureMessagesTable(env.cforum_db);
+				const ip = request.headers.get('CF-Connecting-IP') || '127.0.0.1';
+				const recent = await env.cforum_db
+					.prepare("SELECT id FROM messages WHERE from_user_id = ? AND kind = 'owner_mail' AND created_at > datetime('now', '-30 seconds') LIMIT 1")
+					.bind(user.id)
+					.first();
+				if (recent) return jsonResponse({ error: '发送太频繁，请稍后再试' }, 429);
+
+				// Resolve owner recipients: OWNER_EMAIL env override, otherwise all admin account emails, then SMTP sender fallback.
+				const isEmail = (v: any) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(v || '').trim());
+				const recipients: string[] = [];
+				const pushRecipient = (v: any) => {
+					const str = String(v || '');
+					const m = str.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+					const e = m ? m[0] : '';
+					if (!e || !isEmail(e)) return;
+					if (!recipients.some(r => r.toLowerCase() === e.toLowerCase())) recipients.push(e);
+				};
+				const ownerEnv = (env as any).OWNER_EMAIL;
+				if (ownerEnv) {
+					String(ownerEnv).split(/[,;\s]+/).forEach(pushRecipient);
+				} else {
+					const admins = await env.cforum_db
+						.prepare("SELECT id, email FROM users WHERE role = 'admin' ORDER BY id ASC")
+						.all<any>();
+					for (const a of ((admins.results || []) as any[])) pushRecipient(a.email);
+				}
+				if (!recipients.length) {
+					pushRecipient((env as any).SMTP_FROM);
+					pushRecipient((env as any).SMTP_USER);
+				}
+				if (!recipients.length) return jsonResponse({ error: '站点还没有配置站长邮箱，暂时无法发送' }, 503);
+
+				const senderName = String(user.username || user.email || '用户');
+				const senderEmail = String(user.email || '');
+				const paragraphs = escAll(content).split(/\r?\n/)
+					.map(line => line.trim() ? `<p>${line}</p>` : '<p style="height:8px"></p>')
+					.join('');
+				const emailSubject = `[私信站长] ${subject || ('来自 ' + senderName)}`;
+				const emailHtml = `
+					<h1>${escAll(subject || '私信站长')}</h1>
+					<p>站长，你好：</p>
+					<p>站内用户 <strong>${escAll(senderName)}</strong>（${escAll(senderEmail)}，ID ${Number(user.id)}）通过「私信站长」发来一条消息：</p>
+					${paragraphs}
+					<p style="color:#888;font-size:12px;margin-top:20px">发送时间：${escAll(cstTime(new Date().toISOString()))}<br>直接回复本邮件即可联系 ${escAll(senderName)}：${escAll(senderEmail)}<br>${escAll(getBaseUrl())}</p>
+				`;
+
+				let sent = 0;
+				for (const to of recipients) {
+					try {
+						await sendEmail(to, emailSubject, emailHtml, env);
+						sent++;
+					} catch (err) {
+						console.error('[Owner mail] send failed', err);
+					}
+				}
+				if (!sent) return jsonResponse({ error: '邮件发送失败，请稍后重试' }, 502);
+
+				try {
+					const admins = await env.cforum_db.prepare("SELECT id FROM users WHERE role = 'admin'").all<any>();
+					const targets = ((admins.results || []) as any[])
+						.map((row: any) => Number(row.id))
+						.filter((id: number) => Number.isFinite(id));
+					if (targets.length) {
+						const inboxTitle = ('私信站长：' + (subject || content.slice(0, 20).replace(/\s+/g, ' '))).slice(0, 120);
+						await env.cforum_db.batch(
+							targets.map((uid: number) =>
+								env.cforum_db
+									.prepare(
+										'INSERT INTO messages (to_user_id, from_user_id, from_name, kind, title, content, contact, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+									)
+									.bind(uid, user.id, senderName, 'owner_mail', inboxTitle, content, senderEmail, ip)
+							)
+						);
+					}
+				} catch (inboxErr) {
+					console.error('[Owner mail] inbox insert failed', inboxErr);
+				}
+
+				await security.logAudit(user.id, 'SEND_OWNER_MAIL', 'user', String(user.id), { subject, delivered: sent }, request);
+				return jsonResponse({ success: true });
+			} catch (e) {
+				return handleError(e);
+			}
+		}
+
 		// --- IN-SITE MESSAGES ---
 
 		if (url.pathname === '/api/messages/unread' && method === 'GET') {
