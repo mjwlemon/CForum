@@ -2265,18 +2265,17 @@
   function viewContact(){
     syncAuth();
     var h = '<div class="page-head"><h1 class="hero-title"><span>私信站长</span></h1>';
-    h += '<p class="hero-sub"><span>消息会以你的账号邮箱发到站长邮箱，站长可以直接回复你。</span></p></div>';
+    h += '<p class="hero-sub"><span>消息会发到站长邮箱，站长可以在站内联系你；你的账号邮箱不会随私信公开。</span></p></div>';
     if(!ME){
       h += '<div class="list" style="padding:26px 24px;text-align:center;max-width:780px">';
       h += '<div style="font-size:13.5px;color:var(--text-2);margin-bottom:14px">登录后才能给站长发私信</div>';
       h += '<button class="btn-primary" data-act="login" style="width:auto;padding:0 22px;margin:0 auto"><span>登录 / 注册</span></button></div>';
       return h;
     }
-    var email = ME.email || '';
     h += '<div class="list" style="padding:22px 24px;max-width:780px">';
     h += '<div class="field"><input id="ctSubject" maxlength="80" placeholder="标题（选填，最多 80 字）"></div>';
     h += '<div class="field"><textarea id="ctBody" maxlength="3000" placeholder="想对站长说的话、遇到的问题或需要私下沟通的事…" style="min-height:170px"></textarea></div>';
-    h += '<p style="font-size:12.5px;color:var(--text-2);line-height:1.55;margin:2px 2px 0">回复邮箱：' + esc(email || '未绑定邮箱') + (email ? '（来自你的账号资料）' : '，请先在设置中绑定邮箱') + '</p>';
+    h += '<p style="font-size:12.5px;color:var(--text-2);line-height:1.55;margin:2px 2px 0">发送后站长会看到你的用户名，私信内容仅管理员可见。</p>';
     h += '<div style="display:flex;justify-content:flex-end;margin-top:18px"><button class="btn-primary" id="ctSend" data-act="sendContact"><span>发送私信</span></button></div>';
     h += '</div>';
     return h;

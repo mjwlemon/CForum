@@ -922,11 +922,10 @@ export default {
 			try {
 				const userPayload = await authenticate(request);
 				const user = await env.cforum_db
-					.prepare('SELECT id, email, username FROM users WHERE id = ?')
+					.prepare('SELECT id, username FROM users WHERE id = ?')
 					.bind(userPayload.id)
-					.first<{ id: number; email?: string; username?: string }>();
+					.first<{ id: number; username?: string }>();
 				if (!user) return jsonResponse({ error: '账号不存在，请重新登录' }, 401);
-				if (!user.email) return jsonResponse({ error: '当前账号没有可用邮箱，请先在设置中绑定邮箱' }, 400);
 
 				const body = await request.json() as any;
 				const rawSubject = String(body?.subject || '').trim();
@@ -970,8 +969,7 @@ export default {
 				}
 				if (!recipients.length) return jsonResponse({ error: '站点还没有配置站长邮箱，暂时无法发送' }, 503);
 
-				const senderName = String(user.username || user.email || '用户');
-				const senderEmail = String(user.email || '');
+				const senderName = String(user.username || ('用户 #' + user.id));
 				const paragraphs = escAll(content).split(/\r?\n/)
 					.map(line => line.trim() ? `<p>${line}</p>` : '<p style="height:8px"></p>')
 					.join('');
@@ -979,9 +977,9 @@ export default {
 				const emailHtml = `
 					<h1>${escAll(subject || '私信站长')}</h1>
 					<p>站长，你好：</p>
-					<p>站内用户 <strong>${escAll(senderName)}</strong>（${escAll(senderEmail)}，ID ${Number(user.id)}）通过「私信站长」发来一条消息：</p>
+					<p>站内用户 <strong>${escAll(senderName)}</strong>（ID ${Number(user.id)}）通过「私信站长」发来一条消息，对方账号邮箱已隐藏：</p>
 					${paragraphs}
-					<p style="color:#888;font-size:12px;margin-top:20px">发送时间：${escAll(cstTime(new Date().toISOString()))}<br>直接回复本邮件即可联系 ${escAll(senderName)}：${escAll(senderEmail)}<br>${escAll(getBaseUrl())}</p>
+					<p style="color:#888;font-size:12px;margin-top:20px">发送时间：${escAll(cstTime(new Date().toISOString()))}<br>可在站内管理员信箱查看该私信，或到管理后台搜索用户名回复。<br>${escAll(getBaseUrl())}</p>
 				`;
 
 				let sent = 0;
@@ -1001,14 +999,14 @@ export default {
 						.map((row: any) => Number(row.id))
 						.filter((id: number) => Number.isFinite(id));
 					if (targets.length) {
-						const inboxTitle = ('私信站长：' + (subject || content.slice(0, 20).replace(/\s+/g, ' '))).slice(0, 120);
+						const inboxTitle = ('私信站长｜' + senderName + '：' + (subject || content.slice(0, 20).replace(/\s+/g, ' '))).slice(0, 120);
 						await env.cforum_db.batch(
 							targets.map((uid: number) =>
 								env.cforum_db
 									.prepare(
 										'INSERT INTO messages (to_user_id, from_user_id, from_name, kind, title, content, contact, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
 									)
-									.bind(uid, user.id, senderName, 'owner_mail', inboxTitle, content, senderEmail, ip)
+									.bind(uid, user.id, senderName, 'owner_mail', inboxTitle, content, null, ip)
 							)
 						);
 					}
