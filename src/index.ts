@@ -2717,7 +2717,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			}
 		}
 
-		if (method === 'GET' && !url.pathname.startsWith('/api')) {
+		if ((method === 'GET' || method === 'HEAD') && !url.pathname.startsWith('/api')) {
 			const pathname = url.pathname;
 			const postMatch = pathname.match(/^\/posts\/(\d+)$/);
 			if (postMatch) {
