@@ -17,6 +17,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7">
 <title>CForum</title>
+<script>(function(){try{var v=localStorage.getItem('cforum-bg')||'plain';if(['plain','dots','grid','aurora','spotlight','grain'].indexOf(v)<0)v='plain';document.documentElement.setAttribute('data-bgfx',v);}catch(e){document.documentElement.setAttribute('data-bgfx','plain');}})();</script>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;}
@@ -499,11 +500,106 @@
   #wopTool .wop-res-h b{color:var(--text-2);font-weight:600;}
   html[data-theme="dark"] #wopTool .wop-res-a.primary{background:rgba(10,132,255,.22);}
   html[data-theme="dark"] #wopTool .wop-res-a em{background:rgba(10,132,255,.28);color:#cfe0ff;}
+
+  /* ===== 页面背景装饰（可自定义） ===== */
+  :root{--bgfx-dot:rgba(15,23,42,.13);--bgfx-grid:rgba(15,23,42,.06);}
+  html[data-theme="dark"]{--bgfx-dot:rgba(255,255,255,.075);--bgfx-grid:rgba(255,255,255,.075);}
+  .bgfx{position:absolute;inset:0;z-index:0;display:none;pointer-events:none;overflow:hidden;}
+  html[data-bgfx="dots"] .bgfx,
+  html[data-bgfx="grid"] .bgfx,
+  html[data-bgfx="aurora"] .bgfx,
+  html[data-bgfx="spotlight"] .bgfx,
+  html[data-bgfx="grain"] .bgfx{display:block;}
+  .bgfx > *{position:absolute;pointer-events:none;display:none;}
+  html[data-bgfx="dots"] .bgfx{
+    background-image:radial-gradient(var(--bgfx-dot) 1.2px,transparent 1.3px);
+    background-size:20px 20px;
+    -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 55%,rgba(0,0,0,.42) 100%);
+    mask-image:linear-gradient(180deg,#000 0%,#000 55%,rgba(0,0,0,.42) 100%);
+  }
+  html[data-bgfx="grid"] .bgfx-grid{
+    display:block;inset:0;
+    background-image:linear-gradient(var(--bgfx-grid) 1px,transparent 1px),linear-gradient(90deg,var(--bgfx-grid) 1px,transparent 1px);
+    background-size:28px 28px;
+    -webkit-mask-image:radial-gradient(70% 60% at 50% 0%,#000 30%,transparent 78%);
+    mask-image:radial-gradient(70% 60% at 50% 0%,#000 30%,transparent 78%);
+  }
+  html[data-bgfx="grid"] .bgfx-glow{
+    display:block;left:50%;top:-12%;width:62%;height:58%;transform:translateX(-50%);
+    background:radial-gradient(circle,rgba(10,132,255,.26),transparent 70%);
+    background:radial-gradient(circle,color-mix(in srgb,var(--accent) 28%,transparent),transparent 70%);
+    filter:blur(24px);
+  }
+  html[data-bgfx="aurora"] .bgfx-orb{
+    display:block;border-radius:50%;width:min(380px,74vw);aspect-ratio:1;
+    filter:blur(58px);opacity:.34;will-change:transform;
+  }
+  html[data-theme="dark"][data-bgfx="aurora"] .bgfx-orb{opacity:.58;filter:blur(68px);}
+  .bgfx-orb--a{left:-9%;top:-8%;background:var(--accent);animation:bgfx-drift-a 12s ease-in-out alternate infinite;}
+  .bgfx-orb--b{right:-11%;bottom:-12%;background:#32ADE6;background:color-mix(in srgb,var(--accent) 42%,#32ADE6);animation:bgfx-drift-b 14s ease-in-out alternate infinite;}
+  @keyframes bgfx-drift-a{from{transform:translate3d(0,0,0) scale(1);}to{transform:translate3d(8%,-6%,0) scale(1.08);}}
+  @keyframes bgfx-drift-b{from{transform:translate3d(0,0,0) scale(1);}to{transform:translate3d(-8%,6%,0) scale(1.08);}}
+  html[data-bgfx="spotlight"] .bgfx{
+    background:radial-gradient(62% 52% at 50% 0%,#DCEBFF 0%,var(--bg) 68%);
+    background:radial-gradient(62% 52% at 50% 0%,color-mix(in srgb,var(--accent) 20%,#fff) 0%,var(--bg) 68%);
+  }
+  html[data-theme="dark"][data-bgfx="spotlight"] .bgfx{
+    background:radial-gradient(60% 50% at 50% 0%,#312E81 0%,#0B0B12 68%);
+    background:radial-gradient(60% 50% at 50% 0%,color-mix(in srgb,var(--accent) 38%,#1e1b4b) 0%,#0B0B12 68%);
+  }
+  html[data-bgfx="aurora"] .bgfx-noise,
+  html[data-bgfx="spotlight"] .bgfx-noise,
+  html[data-bgfx="grain"] .bgfx-noise{
+    display:block;inset:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");background-size:160px 160px;
+  }
+  html[data-bgfx="aurora"] .bgfx-noise{opacity:.15;mix-blend-mode:overlay;}
+  html[data-bgfx="spotlight"] .bgfx-noise{opacity:.14;}
+  html[data-bgfx="grain"] .bgfx-noise{opacity:.2;}
+  html[data-theme="dark"][data-bgfx="grain"] .bgfx-noise{opacity:.3;}
+
+  .bg-top-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--text-2);font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:-.1px;cursor:pointer;transition:background .16s,color .16s,transform .16s;-webkit-tap-highlight-color:transparent;}
+  .bg-top-btn:hover{background:var(--fill);color:var(--text);}
+  .bg-top-btn:active{transform:scale(.95);}
+  .bg-top-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .bg-top-btn svg{width:18px;height:18px;flex:0 0 auto;}
+  @media (max-width:440px){.bg-top-btn{width:34px;padding:0;justify-content:center;}.bg-top-btn .bg-top-label{display:none;}}
+
+  .bg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .bg-opt{min-width:0;display:flex;flex-direction:column;gap:6px;padding:6px;border:1.5px solid transparent;border-radius:12px;background:var(--fill);color:var(--text-2);font-family:inherit;text-align:left;cursor:pointer;transition:border-color .18s,background .18s,color .18s,transform .18s;-webkit-tap-highlight-color:transparent;}
+  .bg-opt:hover{background:var(--card);color:var(--text);}
+  .bg-opt:active{transform:scale(.975);}
+  .bg-opt:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .bg-opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);}
+  .bg-thumb{display:block;width:100%;height:38px;border-radius:8px;border:1px solid var(--line-soft,var(--sep));background-color:var(--bg);background-repeat:no-repeat;overflow:hidden;}
+  .bg-thumb--plain{background-image:linear-gradient(160deg,var(--bg),var(--bg));}
+  .bg-thumb--dots{background-image:radial-gradient(var(--bgfx-dot) 1px,transparent 1.15px);background-size:8px 8px;}
+  .bg-thumb--grid{background-image:radial-gradient(58% 82% at 50% 0%,rgba(10,132,255,.34),transparent 72%),linear-gradient(var(--bgfx-grid) 1px,transparent 1px),linear-gradient(90deg,var(--bgfx-grid) 1px,transparent 1px);background-size:auto,9px 9px,9px 9px;}
+  .bg-thumb--aurora{background-image:radial-gradient(circle at 24% 36%,var(--accent) 0,transparent 46%),radial-gradient(circle at 80% 70%,#32ADE6 0,transparent 48%);}
+  .bg-thumb--spotlight{background-image:radial-gradient(68% 92% at 50% 0%,color-mix(in srgb,var(--accent) 42%,var(--bg)) 0,var(--bg) 74%);}
+  .bg-thumb--grain{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");background-size:64px 64px;}
+  .bg-name{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px;min-width:0;font-size:12px;font-weight:650;letter-spacing:-.1px;line-height:1.25;white-space:nowrap;}
+  .bg-name > span{overflow:hidden;text-overflow:ellipsis;}
+  .bg-name::after{content:"";width:14px;height:14px;border-radius:50%;border:1.5px solid var(--sep,var(--line-soft));flex:0 0 auto;}
+  .bg-opt[aria-pressed="true"] .bg-name::after{content:"✓";display:grid;place-items:center;border-color:var(--accent);background:var(--accent);color:#fff;font-size:9px;font-weight:800;line-height:1;}
+  .bg-sec-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+  .bg-sec-hd b{font-size:11px;font-weight:600;color:var(--text-3);}
+  .bg-hint{margin:8px 2px 0;font-size:11px;line-height:1.5;color:var(--text-3);}
+  .bg-active{color:var(--accent) !important;background:var(--accent-soft) !important;}
+  .pop-sec{display:block;padding:12px 0 0;margin-top:2px;border-top:1px solid var(--line-soft);}
+  @media (prefers-reduced-motion:reduce){.bgfx-orb{animation:none !important;}}
+
+  /* 移动端外壳：背景层位于 .app 内、内容之下 */
+  .bgfx{position:absolute;inset:0;z-index:0;}
+  .content{position:relative;z-index:1;}
+
 </style>
 </head>
 <body>
 
 <div class="app" id="app">
+
+  <div class="bgfx" aria-hidden="true"><div class="bgfx-grid"></div><div class="bgfx-glow"></div><div class="bgfx-orb bgfx-orb--a"></div><div class="bgfx-orb bgfx-orb--b"></div><div class="bgfx-noise"></div></div>
 
   <header class="webhead" id="webhead">
     <div class="wh-row">
@@ -512,7 +608,8 @@
         <span class="wh-name">CForum</span>
       </div>
       <div class="wh-actions">
-        <button class="wh-btn" data-act="openSheet" aria-label="配色">
+        <button class="wh-btn" id="bgBtn" type="button" data-bg-open="sheet" aria-label="页面背景" aria-haspopup="dialog" title="页面背景"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.6"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1.6"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1.6"/><rect x="14" y="14" width="6.5" height="6.5" rx="1.6"/></svg></button>
+        <button class="wh-btn" data-act="openSheet" aria-label="外观与配色">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.6"/><circle cx="8.8" cy="9.6" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.2" cy="9.6" r="1.15" fill="currentColor" stroke="none"/><circle cx="8.8" cy="14.6" r="1.15" fill="currentColor" stroke="none"/></svg>
         </button>
         <div class="u408" id="acctMenu"><button type="button" class="u408-av" id="whAvatar" aria-label="打开账号菜单" aria-haspopup="menu" aria-expanded="false"><span id="acctAvSlot">?</span></button><span class="u408-dot off" id="acctDot" aria-hidden="true"></span><div class="u408-m" id="acctPop" role="menu" aria-label="账号菜单"><div class="u408-hd" style="--i:0"><b id="acctName">未登录</b><span id="acctSub">点击登录</span></div><button type="button" class="u408-it" id="acctMain" role="menuitem" data-act="login" style="--i:1"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="6.2" r="3.2"/><path d="M3 16c.6-3.2 3-5 6-5s5.4 1.8 6 5"/></svg><span>登录 / 注册</span></button><button type="button" class="u408-it" id="acctSettings" role="menuitem" data-act="profile" style="--i:2"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2.4"/><path d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M3.9 14.1l1.4-1.4M12.7 5.3l1.4-1.4"/></svg><span>设置</span></button><button type="button" class="u408-it" role="menuitem" data-act="go" data-val="#/fb" style="--i:3"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7"/><path d="M7 7a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.3v.4"/><path d="M9 12.8v.1"/></svg><span>帮助与反馈</span></button><button type="button" class="u408-it" id="acctAdmin" role="menuitem" data-act="adminPanel" style="--i:4;display:none"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2.6" y="2.6" width="5" height="5" rx="1.4"/><rect x="10.4" y="2.6" width="5" height="5" rx="1.4"/><rect x="2.6" y="10.4" width="5" height="5" rx="1.4"/><rect x="10.4" y="10.4" width="5" height="5" rx="1.4"/></svg><span>管理后台</span></button><div class="u408-hr" role="separator" style="--i:5"></div><button type="button" class="u408-it is-out" id="acctLogout" role="menuitem" data-act="logout" style="--i:6;display:none"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M7 3H4.5A1.5 1.5 0 0 0 3 4.5v9A1.5 1.5 0 0 0 4.5 15H7"/><path d="M11.5 12.5 15 9l-3.5-3.5M15 9H7.5"/></svg><span>退出登录</span></button></div></div>
@@ -570,6 +667,11 @@
           <button data-act="theme" data-val="dark">深色</button>
           <button data-act="theme" data-val="auto">跟随系统</button>
         </div>
+      </div>
+      <div class="sheet-sec" id="bgSec">
+        <div class="bg-sec-hd"><span>页面背景</span><b id="bgNow">纯净</b></div>
+        <div class="bg-grid" role="group" aria-label="页面背景"><button type="button" class="bg-opt" data-bgfx-opt="plain" aria-pressed="true"><span class="bg-thumb bg-thumb--plain" aria-hidden="true"></span><span class="bg-name"><span>纯净</span></span></button><button type="button" class="bg-opt" data-bgfx-opt="dots" aria-pressed="false"><span class="bg-thumb bg-thumb--dots" aria-hidden="true"></span><span class="bg-name"><span>点阵</span></span></button><button type="button" class="bg-opt" data-bgfx-opt="grid" aria-pressed="false"><span class="bg-thumb bg-thumb--grid" aria-hidden="true"></span><span class="bg-name"><span>网格光晕</span></span></button><button type="button" class="bg-opt" data-bgfx-opt="aurora" aria-pressed="false"><span class="bg-thumb bg-thumb--aurora" aria-hidden="true"></span><span class="bg-name"><span>极光</span></span></button><button type="button" class="bg-opt" data-bgfx-opt="spotlight" aria-pressed="false"><span class="bg-thumb bg-thumb--spotlight" aria-hidden="true"></span><span class="bg-name"><span>聚光</span></span></button><button type="button" class="bg-opt" data-bgfx-opt="grain" aria-pressed="false"><span class="bg-thumb bg-thumb--grain" aria-hidden="true"></span><span class="bg-name"><span>颗粒</span></span></button></div>
+        <p class="bg-hint">选择会保存在本机，并在所有页面生效，可随时切回纯净。</p>
       </div>
       <div class="sheet-sec">
         <div class="sheet-label">预览</div>
@@ -1628,7 +1730,7 @@
   async function loadPost(id){
     S.post = null; S.comments = null;
     paint(viewPost(id));
-    setNav(true, '帖子', '#/', '<button class="nav-btn" data-act="openSheet" aria-label="配色">'+ico('palette',20)+'</button>');
+    setNav(true, '帖子', '#/', '<button class="nav-btn" data-act="openSheet" aria-label="外观与配色">'+ico('palette',20)+'</button>');
     try{
       var p = await api('/api/posts/'+id);
       if(token()){
@@ -1636,7 +1738,7 @@
       }
       S.post = p;
       paint(viewPost(id));
-      setNav(true, '帖子', '#/', '<button class="nav-btn" data-act="openSheet" aria-label="配色">'+ico('palette',20)+'</button>');
+      setNav(true, '帖子', '#/', '<button class="nav-btn" data-act="openSheet" aria-label="外观与配色">'+ico('palette',20)+'</button>');
     }catch(e){
       if(e && (e.auth || e.status === 401)){
         goRegister('登录后才能查看帖子内容');
@@ -1878,11 +1980,11 @@
     }
     if(r.name === 'board'){
       var id = r.args[0];
-      setNav(true, '板块', '#/boards', '<button class="nav-btn" data-act="openSheet" aria-label="配色">'+ico('palette',20)+'</button>');
+      setNav(true, '板块', '#/boards', '<button class="nav-btn" data-act="openSheet" aria-label="外观与配色">'+ico('palette',20)+'</button>');
       paint('<div style="padding:0 20px"><h1 class="large-title" style="padding-left:0">'+esc(catById(id) ? catById(id).name : '板块')+'</h1></div>'+skeleton(3));
       await loadCats();
       paint(viewBoard(id));
-      setNav(true, catById(id) ? catById(id).name : '板块', '#/boards', '<button class="nav-btn" data-act="openSheet" aria-label="配色">'+ico('palette',20)+'</button>');
+      setNav(true, catById(id) ? catById(id).name : '板块', '#/boards', '<button class="nav-btn" data-act="openSheet" aria-label="外观与配色">'+ico('palette',20)+'</button>');
       curCat = id;
       S.offset = 0;
       loadBoard(id, false);
@@ -2676,6 +2778,67 @@
   });
   m.addEventListener('click', function(e){ if(e.target.closest && e.target.closest('.u408-it')) setTimeout(function(){ close(); }, 0); });
   document.addEventListener('pointerdown', function(e){ if(isOpen() && !root.contains(e.target)) close(); }, true);
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  var MODES={plain:'纯净',dots:'点阵',grid:'网格光晕',aurora:'极光',spotlight:'聚光',grain:'颗粒'};
+  var KEY='cforum-bg';
+  function valid(v){ return Object.prototype.hasOwnProperty.call(MODES,v) ? v : 'plain'; }
+  var cur=(function(){ try{ return valid(localStorage.getItem(KEY)||'plain'); }catch(e){ return 'plain'; } })();
+  var returnFocus=null;
+  function sync(){
+    document.documentElement.setAttribute('data-bgfx',cur);
+    var opts=document.querySelectorAll('[data-bgfx-opt]');
+    for(var i=0;i<opts.length;i++){
+      var on=opts[i].getAttribute('data-bgfx-opt')===cur;
+      opts[i].setAttribute('aria-pressed', on?'true':'false');
+    }
+    var now=document.getElementById('bgNow'); if(now) now.textContent=MODES[cur];
+    var btn=document.getElementById('bgBtn'); if(btn){ btn.title='页面背景：'+MODES[cur]; btn.classList.toggle('bg-active', cur!=='plain'); }
+  }
+  function set(v){
+    cur=valid(v);
+    try{ localStorage.setItem(KEY,cur); }catch(e){}
+    sync();
+  }
+  document.addEventListener('click', function(e){
+    var opt=e.target.closest ? e.target.closest('[data-bgfx-opt]') : null;
+    if(opt){ set(opt.getAttribute('data-bgfx-opt')); return; }
+    var opener=e.target.closest ? e.target.closest('[data-bg-open="sheet"]') : null;
+    if(opener){
+      var wrap=document.getElementById('sheetWrap'); if(!wrap) return;
+      returnFocus=opener;
+      wrap.classList.add('open');
+      var scroller=wrap.querySelector('.sheet');
+      var sec=document.getElementById('bgSec');
+      var reduce=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(scroller && sec){ setTimeout(function(){ var top=Math.max(0,sec.offsetTop-10); try{ scroller.scrollTo({top:top,behavior:reduce?'auto':'smooth'}); }catch(err){ scroller.scrollTop=top; } }, 130); }
+      return;
+    }
+    var closer=e.target.closest ? e.target.closest('.sheet-wrap .sheet-scrim, .sheet-wrap .sheet-done, .sheet-wrap [data-act="closeSheet"]') : null;
+    if(closer){
+      var w=closer.closest('.sheet-wrap');
+      if(w && w.id==='sheetWrap' && returnFocus){
+        var f=returnFocus; returnFocus=null;
+        setTimeout(function(){ try{ f.focus({preventScroll:true}); }catch(err){ try{ f.focus(); }catch(e2){} } }, 60);
+      }
+    }
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key!=='Escape') return;
+    var wrap=document.getElementById('sheetWrap');
+    if(!wrap || !wrap.classList.contains('open')) return;
+    wrap.classList.remove('open');
+    if(returnFocus){ var f=returnFocus; returnFocus=null; try{ f.focus({preventScroll:true}); }catch(err){ try{ f.focus(); }catch(e2){} } }
+  });
+  window.addEventListener('storage', function(e){
+    if(e.key!==KEY) return;
+    cur=valid(e.newValue||'plain');
+    sync();
+  });
+  sync();
 })();
 </script>
 </body>
