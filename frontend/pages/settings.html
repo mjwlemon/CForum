@@ -203,12 +203,12 @@
   .u069-rot svg{stroke:currentColor;}
   .u069-rot:active{transform:scale(.9);}
   .u069-rot:focus-visible,.u069-b:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-  .u069-acts{display:flex;gap:8px;width:100%;margin-top:16px;}
-  .u069-b{flex:1;height:50px;border:0;border-radius:16px;font-family:inherit;font-size:14.5px;font-weight:750;cursor:pointer;transition:transform .3s cubic-bezier(.34,1.45,.64,1),background-color .3s,color .3s;}
+  .u069-acts{display:flex;align-items:stretch;gap:8px;width:100%;margin-top:16px;}
+  .u069-b{flex:1 1 0;min-width:0;height:50px;margin:0;padding:0 12px;display:flex;align-items:center;justify-content:center;border:0;border-radius:16px;font-family:inherit;font-size:14.5px;font-weight:750;line-height:1;white-space:nowrap;cursor:pointer;box-sizing:border-box;transition:transform .3s cubic-bezier(.34,1.45,.64,1),background-color .3s,color .3s;}
   .u069-b:active{transform:scale(.97);}
-  .u069-b.ghost{background:var(--fill);color:var(--text);}
-  .u069-b.main{background:var(--text);color:var(--card);}
-  .u069-b.main.ok{background:#119C72;color:#fff;}
+  .u069-b.u069-ghost{background:var(--fill);color:var(--text);}
+  .u069-b.u069-main{background:var(--text);color:var(--card);}
+  .u069-b.u069-main.ok{background:#119C72;color:#fff;}
   .u069-b[disabled]{opacity:.6;cursor:default;}
   .u069-fly{position:fixed;border-radius:50%;overflow:hidden;z-index:95;pointer-events:none;box-shadow:0 8px 24px -8px rgba(0,0,0,.35);}
   .u069-fly img{width:100%;height:100%;object-fit:cover;display:block;}
@@ -335,8 +335,8 @@
       <button class="u069-rot" id="cropRot" type="button" aria-label="旋转 90 度"><svg viewBox="0 0 18 18"><path d="M14.5 9A5.5 5.5 0 1 1 9 3.5h3M10.5 1.5L12.5 3.5 10.5 5.5"/></svg></button>
     </div>
     <div class="u069-acts">
-      <button class="u069-b ghost" id="cropOther" type="button">换一张照片</button>
-      <button class="u069-b main" id="cropApply" type="button">保存</button>
+      <button class="u069-b u069-ghost" id="cropOther" type="button">换一张照片</button>
+      <button class="u069-b u069-main" id="cropApply" type="button">保存</button>
     </div>
   </div>
 </div>
