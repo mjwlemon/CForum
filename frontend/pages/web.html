@@ -58,73 +58,113 @@
   }
 
   /* ===================== 布局 ===================== */
-  .app{display:flex;align-items:flex-start;min-height:100dvh;}
+  :root{ --side-w:256px; --side-w-collapsed:64px; --side-pad:14px; }
+  .app{position:relative;min-height:100dvh;}
 
-  /* 侧栏 */
+  /* 固定侧栏（StyleKit Fixed Sidebar 模式：桌面 256px / 平板 64px 图标 / 手机抽屉） */
   .sidebar{
-    position:sticky;top:0;flex:0 0 238px;width:238px;height:100dvh;
+    position:fixed;top:0;left:0;bottom:0;width:var(--side-w);height:100vh;height:100dvh;
     display:flex;flex-direction:column;
-    padding:22px 14px 16px;
+    padding:0 var(--side-pad) 12px;
     background:var(--sidebar);
+    -webkit-backdrop-filter:blur(22px) saturate(1.35);backdrop-filter:blur(22px) saturate(1.35);
     border-right:1px solid var(--line-soft);
-    z-index:30;
+    z-index:40;overflow:hidden;
   }
-  .brand{display:flex;align-items:center;gap:10px;padding:0 8px 16px;}
-
-  /* 分区切换 */
-  .zones{display:flex;gap:4px;margin:0 2px 16px;padding:3px;background:var(--fill);border-radius:12px;}
-  .zones button{flex:1;min-width:0;height:30px;padding:0 4px;border:0;border-radius:9px;background:transparent;color:var(--text-2);font-family:inherit;font-size:12.5px;font-weight:650;letter-spacing:-.2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .18s,color .18s;}
-  .zones button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px var(--line);}
-  html[data-theme="dark"] .zones button.on{background:#3A3A3E;}
+  .brand{
+    display:flex;align-items:center;gap:10px;height:68px;flex:0 0 68px;
+    padding:0 4px;margin:0 -2px 12px;border-bottom:1px solid var(--line-soft);
+  }
   .brand-mark{
-    width:32px;height:32px;border-radius:10px;flex:0 0 auto;
+    width:34px;height:34px;border-radius:11px;flex:0 0 auto;
     background:linear-gradient(150deg,var(--accent),var(--accent-deep));
     display:grid;place-items:center;color:#fff;font-size:14px;font-weight:800;letter-spacing:-.5px;
-    box-shadow:0 6px 16px -8px var(--accent-deep);
+    box-shadow:0 6px 16px -8px var(--accent-deep),inset 0 1px 0 rgba(255,255,255,.22);
   }
-  .brand-name{font-size:16.5px;font-weight:700;letter-spacing:-.3px;}
-  .brand-tag{font-size:10.5px;color:var(--text-3);display:block;letter-spacing:.2px;margin-top:1px;}
+  .brand-copy{min-width:0;flex:1;}
+  .brand-name{font-size:16.5px;font-weight:700;letter-spacing:-.3px;line-height:1.2;display:block;}
+  .brand-tag{font-size:10.5px;color:var(--text-3);display:block;letter-spacing:.2px;margin-top:2px;}
+  .sidebar .side-close{display:none;flex:0 0 auto;}
+
+  .side-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 0 6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;}
+  .side-scroll::-webkit-scrollbar{width:4px;}
+  .side-scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+  .side-block{margin-bottom:14px;}
+  .side-label{font-size:11px;font-weight:650;color:var(--text-3);letter-spacing:.55px;padding:0 10px 7px;}
+
+  /* 分区切换 */
+  .zones{display:flex;gap:4px;padding:3px;background:var(--fill);border-radius:12px;}
+  .zones button{
+    flex:1;min-width:0;height:34px;padding:0 6px;border:0;border-radius:9px;background:transparent;
+    color:var(--text-2);font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:-.1px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    transition:background .15s ease,color .15s ease,box-shadow .15s ease;
+  }
+  .zones button svg{width:15px;height:15px;flex:0 0 auto;}
+  .zones button:hover{color:var(--text);}
+  .zones button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px var(--line);}
+  html[data-theme="dark"] .zones button.on{background:#3A3A3E;}
+
+  /* 侧栏搜索 */
+  .side-search{
+    display:flex;align-items:center;gap:8px;height:38px;padding:0 10px;margin-bottom:14px;
+    border-radius:10px;background:var(--fill);color:var(--text-3);
+    transition:background .15s ease,box-shadow .15s ease,color .15s ease;
+  }
+  .side-search:focus-within{background:var(--card);box-shadow:inset 0 0 0 1px var(--accent),0 0 0 3px var(--accent-soft);color:var(--text-2);}
+  .side-search>svg{width:15px;height:15px;flex:0 0 auto;opacity:.7;}
+  .side-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-family:inherit;font-size:13px;}
+  .side-search input::placeholder{color:var(--text-3);}
+  .side-search input::-webkit-search-cancel-button{display:none;}
+  .side-search button{width:22px;height:22px;flex:0 0 22px;border:0;border-radius:7px;background:transparent;color:var(--text-3);display:none;place-items:center;cursor:pointer;}
+  .side-search button:hover{background:var(--fill);color:var(--text);}
+  .side-search button svg{width:12px;height:12px;}
+  .side-search.has-q button{display:grid;}
 
   .nav{display:flex;flex-direction:column;gap:2px;}
-  .nav-group{font-size:11px;font-weight:600;color:var(--text-3);letter-spacing:.6px;
-    text-transform:uppercase;padding:16px 10px 7px;}
+  .nav-group{font-size:11px;font-weight:650;color:var(--text-3);letter-spacing:.55px;padding:14px 10px 7px;}
   .nav-item{
-    position:relative;display:flex;align-items:center;gap:10px;
-    padding:9px 10px;border-radius:10px;cursor:pointer;
-    font-size:13.5px;font-weight:500;color:var(--text-2);
-    transition:background .16s,color .16s,transform .16s;
+    position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:38px;
+    padding:9px 10px;border:0;border-radius:10px;background:transparent;cursor:pointer;
+    font-family:inherit;text-align:left;font-size:13.5px;font-weight:500;color:var(--text-2);
+    transition:background .15s ease,color .15s ease;
   }
-  .nav-item svg{width:18px;height:18px;flex:0 0 auto;opacity:.85;}
+  .nav-item svg{width:18px;height:18px;flex:0 0 auto;opacity:.82;transition:transform .15s ease,opacity .15s ease;}
   .nav-item .sp{flex:1;}
   .nav-item:hover{background:var(--fill);color:var(--text);}
-  .nav-item:active{transform:scale(.985);}
+  .nav-item:hover svg{transform:translateX(2px);opacity:1;}
   .nav-item.on{background:var(--accent-soft);color:var(--accent);font-weight:600;}
   .nav-item.on svg{opacity:1;}
   .nav-item.on::before{
-    content:'';position:absolute;left:-14px;top:50%;transform:translateY(-50%);
-    width:3px;height:17px;border-radius:0 3px 3px 0;background:var(--accent);
+    content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);
+    width:2px;height:18px;border-radius:2px;background:var(--accent);
+  }
+  .nav-item:focus-visible,.zones button:focus-visible,.side-search button:focus-visible,.user-chip:focus-visible,.side-close:focus-visible{
+    outline:2px solid var(--accent);outline-offset:2px;
   }
   .kbd{
     font-size:10px;font-weight:600;color:var(--text-3);
     border:1px solid var(--line);border-radius:5px;padding:1px 5px;line-height:1.4;
   }
+  .nav-item.on .kbd{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 28%,transparent);background:var(--card);}
 
-  .side-foot{margin-top:auto;padding-top:14px;display:flex;flex-direction:column;gap:10px;}
+  .side-secondary{margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;gap:2px;}
+  .side-foot{flex:0 0 auto;display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--line-soft);}
   .btn-primary{
     display:flex;align-items:center;justify-content:center;gap:7px;
     border:0;cursor:pointer;font-family:inherit;
     height:38px;border-radius:11px;font-size:13.5px;font-weight:600;color:#fff;
     background:linear-gradient(155deg,var(--accent),var(--accent-deep));
     box-shadow:0 8px 20px -10px var(--accent-deep),inset 0 1px 0 rgba(255,255,255,.2);
-    transition:transform .16s,box-shadow .16s,filter .16s;
+    transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;
   }
   .btn-primary:hover{filter:brightness(1.05);box-shadow:0 10px 26px -10px var(--accent-deep);}
   .btn-primary:active{transform:scale(.975);}
   .btn-primary svg{width:17px;height:17px;}
 
   .user-chip{
-    display:flex;align-items:center;gap:9px;padding:8px;border-radius:11px;cursor:pointer;
-    transition:background .16s;
+    display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border:0;border-radius:11px;background:transparent;
+    cursor:pointer;font-family:inherit;color:inherit;text-align:left;transition:background .15s ease;
   }
   .user-chip:hover{background:var(--fill);}
   .avatar{
@@ -132,20 +172,25 @@
     background:linear-gradient(140deg,#6C8CFF,#9B6CFF);
   }
   .avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;}
-  .u-name{font-size:12.5px;font-weight:600;display:block;line-height:1.3;}
-  .u-mail{font-size:10.5px;color:var(--text-3);display:block;}
+  .u-name{font-size:12.5px;font-weight:600;display:block;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .u-mail{font-size:10.5px;color:var(--text-3);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .u-chev{width:14px;height:14px;flex:0 0 auto;color:var(--text-3);}
+  .side-scrim{position:fixed;inset:0;z-index:35;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .25s ease;}
+  .side-scrim.show{opacity:1;pointer-events:auto;}
 
   /* 主区 */
-  .main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:100dvh;}
+  .main{flex:1;min-width:0;margin-left:var(--side-w);display:flex;flex-direction:column;min-height:100dvh;}
 
   .topbar{
     position:sticky;top:0;z-index:20;height:62px;flex:0 0 auto;
     display:flex;align-items:center;gap:16px;padding:0 32px;
     background:var(--topbar);
+    -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
     border-bottom:1px solid transparent;
     transition:border-color .25s,box-shadow .25s;
   }
   .topbar.stuck{border-bottom-color:var(--line-soft);box-shadow:0 6px 20px -18px rgba(0,0,0,.4);}
+  .icon-btn.menu-btn{display:none;}
   .crumb{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-3);}
   .crumb b{color:var(--text);font-weight:600;}
 
@@ -552,30 +597,51 @@
   .view > *:nth-child(5){animation-delay:.15s;}
 
   .empty{text-align:center;padding:56px 20px;color:var(--text-3);font-size:13.5px;}
+  .search-chip-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+  .search-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 11px;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .search-clear{border:0;background:transparent;color:var(--text-3);font-family:inherit;font-size:12.5px;font-weight:600;padding:6px 8px;border-radius:8px;cursor:pointer;transition:background .15s,color .15s;}
+  .search-clear:hover{background:var(--fill);color:var(--text);}
 
-  /* 响应式 */
+  /* 响应式：1024px+ 完整固定侧栏；768-1023px 图标侧栏；<768px 离屏抽屉 */
   @media (max-width:1200px){ .rail{display:none !important;} }
-  @media (max-width:900px){
-    .sidebar{flex:0 0 74px;width:74px;padding:22px 10px 16px;align-items:center;}
-    .zones{display:none;}
-    .brand{padding:0 0 20px;} .brand-name,.brand-tag,.nav-item span,.kbd,.u-name,.u-mail,.nav-group{display:none;}
-    .nav-item{justify-content:center;padding:10px;}
-    .nav-item.on::before{display:none;}
-    .btn-primary span{display:none;}
-    .btn-primary{height:38px;width:44px;padding:0;}
-    .user-chip{justify-content:center;padding:6px;}
+  @media (max-width:1023px) and (min-width:768px){
+    :root{--side-pad:8px;}
+    .sidebar{width:var(--side-w-collapsed);}
+    .main{margin-left:var(--side-w-collapsed);}
+    .brand{justify-content:center;padding:0;margin:0 0 12px;}
+    .brand-copy,.side-label,.zone-label,.side-search,.nav-text,.kbd,.nav-group,.u-name,.u-mail,.u-chev,.btn-primary span{display:none;}
+    .nav-item{justify-content:center;padding:9px 0;}
+    .zones{flex-direction:column;gap:6px;padding:0;background:transparent;}
+    .zones button{height:36px;padding:0;background:var(--fill);}
+    .zones button.on{background:var(--accent-soft);color:var(--accent);box-shadow:none;}
+    .zones button svg{width:17px;height:17px;}
+    .side-block{margin-bottom:10px;}
+    .side-secondary{margin-top:8px;padding-top:8px;}
+    .nav-item:hover svg{transform:none;}
+    .btn-primary{width:100%;padding:0;}
+    .user-chip{justify-content:center;padding:6px 0;}
     .topbar{padding:0 20px;}
     .view{padding:24px 20px 60px;}
   }
-  @media (max-width:640px){
-    .app{display:block;}
-    .sidebar{display:none;}
+  @media (max-width:767px){
+    .sidebar{
+      width:min(288px,86vw);padding-top:env(safe-area-inset-top,0);
+      transform:translateX(-104%);visibility:hidden;
+      box-shadow:18px 0 48px -30px rgba(0,0,0,.35);
+      transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s .28s;
+    }
+    .sidebar.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s;}
+    .sidebar .side-close{display:grid;}
+    .main{margin-left:0;}
+    .icon-btn.menu-btn{display:grid;}
+    body.side-open{overflow:hidden;}
     .grid{grid-template-columns:1fr 1fr;}
     .hero-title{font-size:32px;}
     .a-title{font-size:26px;}
     .view{padding:18px 16px 48px;}
-    .topbar{padding:0 16px;gap:10px;}
+    .topbar{padding:0 16px;gap:8px;}
     .pop{right:16px;width:calc(100% - 32px);}
+    .crumb-prefix,.crumb-sep{display:none;}
   }
   /* ===== 发帖「发布」按钮 · Lucian UX/UI #438（令牌映射到本页主题色，随用户自定义强调色变化） ===== */
   .u438{--ux-accent:var(--accent);--ux-accent-ink:#fff;--ux-mint:#119C72;--ux-ease:cubic-bezier(.2,.8,.2,1);--ux-shadow:rgba(0,0,0,.18);position:relative;display:flex;align-items:center;justify-content:center;font-family:inherit;-webkit-font-smoothing:antialiased;letter-spacing:-.01em;-webkit-tap-highlight-color:transparent}
@@ -649,73 +715,102 @@
 <body>
 
 <div class="app">
-  <!-- ===================== 侧栏 ===================== -->
-  <aside class="sidebar">
+  <!-- ===================== 固定侧栏 ===================== -->
+  <aside class="sidebar" id="sidebar" aria-label="主导航">
     <div class="brand">
       <div class="brand-mark"><span>CF</span></div>
-      <div>
+      <div class="brand-copy">
         <span class="brand-name">CForum</span>
         <span class="brand-tag">双分区社区</span>
       </div>
+      <button type="button" class="icon-btn side-close" id="sideClose" aria-label="关闭导航菜单">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </div>
 
-    <div class="zones" id="zones">
-      <button type="button" data-act="zone" data-val="study">学习交流</button>
-      <button type="button" data-act="zone" data-val="wt">战争雷霆 MOD</button>
+    <div class="side-scroll">
+      <div class="side-block" id="zonesBlock">
+        <div class="side-label">分区</div>
+        <div class="zones" id="zones">
+          <button type="button" data-act="zone" data-val="study" title="学习交流" aria-label="学习交流">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>
+            <span class="zone-label">学习交流</span>
+          </button>
+          <button type="button" data-act="zone" data-val="wt" title="战争雷霆 MOD" aria-label="战争雷霆 MOD">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="3.2"/><path d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4"/></svg>
+            <span class="zone-label">战争雷霆 MOD</span>
+          </button>
+        </div>
+      </div>
+
+      <form class="side-search" id="sideSearch" role="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+        <input id="sideSearchInput" type="search" placeholder="搜索帖子…" autocomplete="off" aria-label="搜索帖子">
+        <button type="button" id="sideSearchClear" aria-label="清除搜索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </form>
+
+      <div class="side-label">导航</div>
+      <nav class="nav" id="nav" aria-label="站点导航">
+        <button type="button" class="nav-item on" data-act="go" data-val="home" title="首页" aria-label="首页">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.4 12 3.4l8.5 7"/><path d="M5.8 9.2V20h12.4V9.2"/></svg>
+          <span class="nav-text">首页</span><span class="sp"></span><span class="kbd">1</span>
+        </button>
+        <button type="button" class="nav-item" data-act="go" data-val="boards" title="板块" aria-label="板块">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="7.2" height="7.2" rx="2.2"/><rect x="13.6" y="3.2" width="7.2" height="7.2" rx="2.2"/><rect x="3.2" y="13.6" width="7.2" height="7.2" rx="2.2"/><rect x="13.6" y="13.6" width="7.2" height="7.2" rx="2.2"/></svg>
+          <span class="nav-text">板块</span><span class="sp"></span><span class="kbd">2</span>
+        </button>
+        <button type="button" class="nav-item" data-act="go" data-val="messages" title="消息" aria-label="消息">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12.2a8.1 8.1 0 0 1-11.8 7.2L4 20.4l1.1-4.5a8.1 8.1 0 1 1 15.4-3.7Z"/></svg>
+          <span class="nav-text">消息</span><span class="sp"></span><span class="kbd">3</span>
+        </button>
+        <button type="button" class="nav-item" data-act="go" data-val="me" title="我的" aria-label="我的">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.9"/><path d="M4.6 20.4c0-3.9 3.4-6.2 7.4-6.2s7.4 2.3 7.4 6.2"/></svg>
+          <span class="nav-text">我的</span><span class="sp"></span><span class="kbd">4</span>
+        </button>
+
+        <div class="nav-group"><span>板块</span></div>
+      </nav>
+
+      <div class="side-secondary" aria-label="更多">
+        <button type="button" class="nav-item" data-act="href" data-val="/settings" title="设置" aria-label="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/></svg>
+          <span class="nav-text">设置</span>
+        </button>
+        <button type="button" class="nav-item" data-act="go" data-val="feedback" title="帮助与反馈" aria-label="帮助与反馈">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M9.4 9.4a2.7 2.7 0 1 1 3.8 2.4c-.7.4-1.2 1-1.2 1.8v.6"/><path d="M12 17.3h.01"/></svg>
+          <span class="nav-text">帮助与反馈</span>
+        </button>
+        <button type="button" class="nav-item" id="sideAdmin" data-act="adminPanel" title="管理后台" aria-label="管理后台" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="7.2" height="7.2" rx="2.2"/><rect x="13.6" y="3.2" width="7.2" height="7.2" rx="2.2"/><rect x="3.2" y="13.6" width="7.2" height="7.2" rx="2.2"/><rect x="13.6" y="13.6" width="7.2" height="7.2" rx="2.2"/></svg>
+          <span class="nav-text">管理后台</span>
+        </button>
+      </div>
     </div>
-
-    <nav class="nav" id="nav">
-      <div class="nav-item on" data-act="go" data-val="home">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.4 12 3.4l8.5 7"/><path d="M5.8 9.2V20h12.4V9.2"/></svg>
-        <span>首页</span><div class="sp"></div><span class="kbd">1</span>
-      </div>
-      <div class="nav-item" data-act="go" data-val="boards">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="7.2" height="7.2" rx="2.2"/><rect x="13.6" y="3.2" width="7.2" height="7.2" rx="2.2"/><rect x="3.2" y="13.6" width="7.2" height="7.2" rx="2.2"/><rect x="13.6" y="13.6" width="7.2" height="7.2" rx="2.2"/></svg>
-        <span>板块</span><div class="sp"></div><span class="kbd">2</span>
-      </div>
-      <div class="nav-item" data-act="go" data-val="messages">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12.2a8.1 8.1 0 0 1-11.8 7.2L4 20.4l1.1-4.5a8.1 8.1 0 1 1 15.4-3.7Z"/></svg>
-        <span>消息</span><div class="sp"></div><span class="kbd">3</span>
-      </div>
-      <div class="nav-item" data-act="go" data-val="me">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.9"/><path d="M4.6 20.4c0-3.9 3.4-6.2 7.4-6.2s7.4 2.3 7.4 6.2"/></svg>
-        <span>我的</span><div class="sp"></div><span class="kbd">4</span>
-      </div>
-
-      <div class="nav-group"><span>板块</span></div>
-      <div class="nav-item" data-act="board" data-val="1">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
-        <span>版本发布</span>
-      </div>
-      <div class="nav-item" data-act="board" data-val="2">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
-        <span>闲聊</span>
-      </div>
-      <div class="nav-item" data-act="board" data-val="3">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
-        <span>学术交流</span>
-      </div>
-    </nav>
 
     <div class="side-foot">
-      <button class="btn-primary" data-act="compose">
+      <button type="button" class="btn-primary" data-act="compose" title="发新帖" aria-label="发新帖">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>
         <span>发新帖</span>
       </button>
-      <div class="user-chip" id="userChip" data-act="go" data-val="me">
+      <button type="button" class="user-chip" id="userChip" data-act="go" data-val="me" title="个人主页">
         <div class="avatar" style="width:30px;height:30px;font-size:12px">M</div>
         <div style="min-width:0;flex:1">
           <span class="u-name">mjwlkjh</span>
           <span class="u-mail">管理员</span>
         </div>
-      </div>
+        <svg class="u-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
     </div>
   </aside>
+  <div class="side-scrim" id="sideScrim" aria-hidden="true"></div>
 
   <!-- ===================== 主区 ===================== -->
   <div class="main">
     <header class="topbar" id="topbar">
-      <div class="crumb"><span>CForum</span><span>/</span><b id="crumbNow">首页</b></div>
+      <button type="button" class="icon-btn menu-btn" id="sideMenuBtn" aria-label="打开导航菜单" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="crumb"><span class="crumb-prefix">CForum</span><span class="crumb-sep">/</span><b id="crumbNow">首页</b></div>
       <div class="spacer"></div>
       <button class="icon-btn dot-badge" aria-label="消息" data-act="go" data-val="messages">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.4V10a6 6 0 1 0-12 0v5.4l-1.9 2.8h15.8L18 15.4Z"/><path d="M9.8 21h4.4"/></svg>
@@ -898,7 +993,7 @@
   }
   function applyZoneAccess(){
     var ok = canStudy();
-    var zbox = document.getElementById('zones');
+    var zbox = document.getElementById('zonesBlock') || document.getElementById('zones');
     if(zbox) zbox.style.display = ok ? '' : 'none';
     if(!ok){
       if(S.space !== 'wt'){
@@ -968,6 +1063,9 @@
     h+='<h1 class="hero-title"><span>'+esc(zoneInfo().name)+'</span></h1>';
     h+='<p class="hero-sub"><span>'+esc(zoneInfo().desc)+'</span></p>';
     h+='</div></div></div>';
+    if(LIVE.q){
+      h+='<div class="search-chip-row"><span class="search-chip">'+ico('search',13)+'<span>搜索：'+esc(LIVE.q)+'</span></span><button type="button" class="search-clear" data-act="clearSearch">清除搜索</button></div>';
+    }
 
     h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">';
     h+='<div class="seg" id="segTabs">';
@@ -1005,7 +1103,7 @@
       h+='<span class="stat">'+ico('bubble',13)+'<span>'+p.comments+'</span></span>';
       h+='</div></article>';
     }
-    if(!list.length) h+='<div class="empty"><span>这个分类还没有主题</span></div>';
+    if(!list.length) h+='<div class="empty"><span>'+(LIVE.q ? '没有找到匹配的主题' : '这个分类还没有主题')+'</span></div>';
     return h;
   }
 
@@ -1286,9 +1384,11 @@
       var act=items[i].getAttribute('data-act');
       var on=(act==='go'&&v===S.route)||(act==='board'&&S.route==='board'&&Number(v)===S.board);
       items[i].classList.toggle('on',on);
+      if(on) items[i].setAttribute('aria-current','page'); else items[i].removeAttribute('aria-current');
     }
     renderRail();
     syncZones();
+    if(sidebar && sidebar.classList.contains('open')) closeSide(false);
     window.scrollTo(0,0);
     document.getElementById('topbar').classList.remove('stuck');
   }
@@ -1311,6 +1411,7 @@
     var act=el.getAttribute('data-act'), val=el.getAttribute('data-val');
     if(el.closest && el.closest('#acctPop')){ var _am = document.getElementById('acctMenu'); if(_am){ _am.classList.remove('is-open'); var _aav = _am.querySelector('.u408-av'); if(_aav) _aav.setAttribute('aria-expanded','false'); } }
     if(act==='noop') return;
+    if(act==='clearSearch'){ applySearch(''); return; }
     if(act==='go'){ go(val); return; }
     if(act==='board'){ S.board=Number(val); go('board'); return; }
     if(act==='post'){ S.post=Number(val); S.liked=false; go('post'); return; }
@@ -1343,6 +1444,8 @@
       S.route='home'; S.board=0; S.seg=0; S.composeBoard=0;
       LIVE.posts=[]; LIVE.allPosts=[]; LIVE.cats=[]; LIVE.boardPosts=[]; LIVE.boardTotal=0; LIVE.q=''; LIVE.err=null;
       POSTS=[]; BOARDS=[];
+      if(sideSearchInput) sideSearchInput.value='';
+      syncSideSearch();
       syncZones(); syncHash(); render();
       loadCats();
       loadPosts().then(function(){ render(); });
@@ -1650,13 +1753,15 @@
     var group = nav.querySelector('.nav-group');
     if(!group) return;
     while(group.nextElementSibling) group.nextElementSibling.remove();
-    var tpl = nav.querySelector('.nav-item');
     BOARDS.forEach(function(b){
-      var el = document.createElement('div');
+      var el = document.createElement('button');
+      el.type = 'button';
       el.className = 'nav-item';
       el.setAttribute('data-act', 'board');
       el.setAttribute('data-val', String(b.id));
-      el.innerHTML = ico('grid', 18, 1.9) + '<span>' + esc(b.name) + '</span>';
+      el.setAttribute('title', b.name);
+      el.setAttribute('aria-label', b.name);
+      el.innerHTML = ico('grid', 18, 1.9) + '<span class="nav-text">' + esc(b.name) + '</span>';
       nav.appendChild(el);
     });
   }
@@ -1682,6 +1787,7 @@
     var hs = document.getElementById('acctSub'); if(hs) hs.textContent = u ? (u.email || (u.role === 'admin' ? '管理员' : '成员')) : '点击登录';
     var dot = document.getElementById('acctDot'); if(dot) dot.classList.toggle('off', !u);
     var ad = document.getElementById('acctAdmin'); if(ad) ad.style.display = (u && u.role === 'admin') ? '' : 'none';
+    var sad = document.getElementById('sideAdmin'); if(sad) sad.style.display = (u && u.role === 'admin') ? '' : 'none';
     var lo = document.getElementById('acctLogout'); if(lo) lo.style.display = u ? '' : 'none';
     var st = document.getElementById('acctSettings'); if(st) st.style.display = u ? '' : 'none';
     var main = document.getElementById('acctMain');
@@ -1697,7 +1803,9 @@
     var name = ME ? (ME.username || ME.email || '用户') : '未登录';
     el.innerHTML = '<div class="avatar" style="width:30px;height:30px;font-size:12px">' + ((ME && ME.avatar_url) ? '<img alt="" src="' + esc(ME.avatar_url) + '">' : esc(String(name).slice(0,1).toUpperCase())) + '</div>' +
       '<div style="min-width:0;flex:1"><span class="u-name">' + esc(name) + '</span>' +
-      '<span class="u-mail">' + (ME ? (ME.role === 'admin' ? '管理员' : '成员') : '点击登录') + '</span></div>';
+      '<span class="u-mail">' + (ME ? (ME.role === 'admin' ? '管理员' : '成员') : '点击登录') + '</span></div>' +
+      '<svg class="u-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+    el.setAttribute('title', ME ? '个人主页' : '登录 / 注册');
     el.setAttribute('data-act', ME ? 'go' : 'login');
     el.setAttribute('data-val', ME ? 'me' : '');
     syncAcctMenu();
@@ -2679,8 +2787,93 @@
     }
   }, true);
 
+  /* ===================== 固定侧栏：移动端抽屉 + 搜索 ===================== */
+  var sidebar = document.getElementById('sidebar');
+  var sideScrim = document.getElementById('sideScrim');
+  var sideMenuBtn = document.getElementById('sideMenuBtn');
+  var sideClose = document.getElementById('sideClose');
+  var sideSearchForm = document.getElementById('sideSearch');
+  var sideSearchInput = document.getElementById('sideSearchInput');
+  var sideSearchClear = document.getElementById('sideSearchClear');
+
+  function syncSideSearch(){
+    if(sideSearchForm) sideSearchForm.classList.toggle('has-q', !!(sideSearchInput && sideSearchInput.value.trim()));
+  }
+  function applySearch(q){
+    var query = String(q || '').trim();
+    LIVE.q = query;
+    if(sideSearchInput) sideSearchInput.value = query;
+    syncSideSearch();
+    if(S.route !== 'home'){ S.route = 'home'; syncHash(); }
+    render();
+    loadPosts();
+  }
+  if(sideSearchForm){
+    sideSearchForm.addEventListener('submit', function(e){
+      e.preventDefault();
+      applySearch(sideSearchInput ? sideSearchInput.value : '');
+      closeSide(false);
+    });
+  }
+  if(sideSearchClear){
+    sideSearchClear.addEventListener('click', function(){
+      applySearch('');
+      if(sideSearchInput) sideSearchInput.focus();
+    });
+  }
+  if(sideSearchInput) sideSearchInput.addEventListener('input', syncSideSearch);
+
+  function sideIsMobile(){ return !!(window.matchMedia && window.matchMedia('(max-width:767px)').matches); }
+  function openSide(){
+    if(!sidebar) return;
+    sidebar.classList.add('open');
+    if(sideScrim) sideScrim.classList.add('show');
+    document.body.classList.add('side-open');
+    if(sideMenuBtn) sideMenuBtn.setAttribute('aria-expanded','true');
+    var pop = document.getElementById('pop'); if(pop) pop.classList.remove('open');
+    if(sideClose) setTimeout(function(){ try{ sideClose.focus({preventScroll:true}); }catch(e){} }, 30);
+  }
+  function closeSide(restoreFocus){
+    if(!sidebar || !sidebar.classList.contains('open')) return;
+    sidebar.classList.remove('open');
+    if(sideScrim) sideScrim.classList.remove('show');
+    document.body.classList.remove('side-open');
+    if(sideMenuBtn){
+      sideMenuBtn.setAttribute('aria-expanded','false');
+      if(restoreFocus !== false){ try{ sideMenuBtn.focus({preventScroll:true}); }catch(e){} }
+    }
+  }
+  if(sideMenuBtn) sideMenuBtn.addEventListener('click', openSide);
+  if(sideClose) sideClose.addEventListener('click', function(){ closeSide(); });
+  if(sideScrim) sideScrim.addEventListener('click', function(){ closeSide(); });
+  document.addEventListener('click', function(e){
+    if(!sidebar || !sidebar.classList.contains('open')) return;
+    var el = e.target && e.target.closest ? e.target.closest('#sidebar [data-act]') : null;
+    if(el) closeSide(false);
+  }, true);
+  document.addEventListener('keydown', function(e){
+    if(!sidebar || !sidebar.classList.contains('open')) return;
+    if(e.key === 'Escape'){ closeSide(); return; }
+    if(e.key === 'Tab' && sideIsMobile()){
+      var f = [].slice.call(sidebar.querySelectorAll('button,input,a[href],[tabindex]:not([tabindex="-1"])')).filter(function(el){
+        return !el.disabled && el.offsetParent !== null;
+      });
+      if(!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+    }
+  });
+  if(window.matchMedia){
+    try{
+      var sideMq = window.matchMedia('(min-width:768px)');
+      var sideMqFn = function(){ if(sideMq.matches) closeSide(false); };
+      if(sideMq.addEventListener) sideMq.addEventListener('change', sideMqFn); else if(sideMq.addListener) sideMq.addListener(sideMqFn);
+    }catch(e){}
+  }
+
   /* ===================== 启动 ===================== */
-  if(window.innerWidth < 900 && !/[?&]desk=1/.test(location.search)){
+  if(window.innerWidth < 768 && !/[?&]desk=1/.test(location.search)){
     try{ location.replace('/m' + (location.hash || '')); }catch(e){}
   }
   renderUserChip();
