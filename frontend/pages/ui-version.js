@@ -48,6 +48,33 @@
   function init() {
     addSwitch();
     apply(read());
+    bindBack();
+  }
+
+  /* 页面级「返回」：优先回到上一页；没有站内历史时回退到链接原地址 */
+  function bindBack() {
+    var links = document.querySelectorAll('a.back');
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      if (a.getAttribute('data-cf-back') === '1') continue;
+      a.setAttribute('data-cf-back', '1');
+      a.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        var ref = '';
+        try { ref = document.referrer || ''; } catch (err) {}
+        var sameOriginPrev = false;
+        if (ref) {
+          try {
+            var u = new URL(ref, location.href);
+            sameOriginPrev = u.origin === location.origin && u.href !== location.href;
+          } catch (err) {}
+        }
+        if (sameOriginPrev || window.history.length > 1) {
+          e.preventDefault();
+          window.history.back();
+        }
+      });
+    }
   }
 
   document.addEventListener('click', function (e) {
