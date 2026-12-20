@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: '0 18 * * *'
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/d1-backup.yml'
 
 permissions:
   contents: read
