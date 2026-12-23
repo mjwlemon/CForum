@@ -31,7 +31,7 @@
     --sheet:#1B1B1D;--scrim:rgba(0,0,0,.55);
   }
   .page{width:100%;max-width:480px;min-height:100dvh;background:var(--bg);color:var(--text);display:flex;flex-direction:column;transition:background .3s ease,color .3s ease;}
-  .top{display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;flex:0 0 auto;}
+  .top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;flex:0 0 auto;background:var(--bg);border-bottom:.5px solid var(--sep);}
   .brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit;}
   .logo{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--accent);color:#fff;font-size:11px;font-weight:800;}
   .name{font-size:15px;font-weight:700;letter-spacing:-.3px;}
@@ -102,27 +102,19 @@
   .preview{margin:0 20px 4px;padding:16px;border-radius:18px;background:var(--card);box-shadow:var(--card-shadow);display:flex;align-items:center;gap:12px;}
   .pv-btn{padding:9px 18px;border-radius:14px;background:var(--accent);color:#fff;font-size:14px;font-weight:650;box-shadow:0 8px 18px -8px var(--accent-deep);}
   .pv-pill{padding:6px 12px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:12.5px;font-weight:650;}
-  @media (min-width:900px){
-    body{padding:30px 0;background:#E4E5EA;align-items:flex-start;}
-    html[data-theme="dark"] body{background:#0B0B0D;}
-    .page{max-width:520px;min-height:0;border-radius:26px;overflow:hidden;box-shadow:0 30px 80px -44px rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.06);}
-    html[data-theme="dark"] .page{box-shadow:0 30px 80px -44px #000,0 0 0 1px rgba(255,255,255,.08);}
-    .title{font-size:38px;letter-spacing:-1.3px;}
-    .wrap{padding:10px 26px 40px;}
-    .top{padding:0 20px;height:58px;}
-    .sheet{left:50%;right:auto;transform:translate(-50%,102%);width:520px;border-radius:26px 26px 0 0;}
-    .sheet-wrap.open .sheet{transform:translate(-50%,0);}
-  }
-  /* 私信窗口：桌面端在页面正中显示 */
-  @media (min-width:900px){
-    #mailWrap{display:flex;align-items:center;justify-content:center;padding:28px;}
-    #mailWrap .sheet{position:relative;left:auto;right:auto;top:auto;bottom:auto;margin:0;width:520px;max-width:calc(100vw - 56px);
-      border-radius:22px;transform:translateY(14px) scale(.985);opacity:.65;max-height:84vh;
-      box-shadow:0 30px 70px -34px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.05);
-      transition:transform .38s cubic-bezier(.32,.72,0,1),opacity .26s ease;}
-    #mailWrap.open .sheet{transform:translateY(0) scale(1);opacity:1;}
-    #mailWrap .grip{display:none;}
-    html[data-theme="dark"] #mailWrap .sheet{box-shadow:0 30px 70px -34px #000,0 0 0 1px rgba(255,255,255,.07);}
+  /* 平板/桌面：铺满页面，弹层改为居中对话框 */
+  @media (min-width:600px){
+    body{padding:0;background:var(--bg);align-items:stretch;}
+    .page{max-width:none;width:100%;min-height:100dvh;border-radius:0;box-shadow:none;overflow:visible;background:var(--bg);}
+    .top{height:56px;padding:0 24px;border-bottom:1px solid var(--sep);background:var(--card);}
+    .wrap{max-width:760px;margin:0 auto;width:100%;padding:18px 24px 52px;}
+    .title{font-size:32px;letter-spacing:-1px;padding:0;}
+    .subtitle{padding:0;margin:6px 0 20px;}
+    .sheet-wrap{display:flex;align-items:center;justify-content:center;padding:24px;}
+    .sheet-wrap .sheet{position:relative;left:auto;right:auto;top:auto;bottom:auto;margin:0;width:min(520px,100%);max-width:100%;max-height:calc(100dvh - 48px);padding:0 0 16px;border:1px solid var(--sep);border-radius:22px;transform:translateY(10px) scale(.985);opacity:0;transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .2s ease;box-shadow:0 30px 70px -34px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.04);}
+    .sheet-wrap.open .sheet{transform:translateY(0) scale(1);opacity:1;}
+    .sheet-wrap .grip{display:none;}
+    html[data-theme="dark"] .sheet-wrap .sheet{box-shadow:0 30px 70px -34px #000,0 0 0 1px rgba(255,255,255,.07);}
   }
 
   @media (max-width:480px){ body{background:var(--bg);} }
@@ -146,14 +138,34 @@
   <main class="wrap">
 <style>
   .sect-label{font-size:12.5px;font-weight:600;color:var(--text-2);letter-spacing:.4px;padding:20px 6px 8px;}
-  .stats{display:flex;gap:10px;margin:4px 0 16px;}
-  .stat{flex:1;background:var(--card);border-radius:18px;padding:14px 8px 12px;text-align:center;box-shadow:var(--card-shadow);}
-  .stat-n{display:block;font-size:23px;font-weight:700;letter-spacing:-.7px;line-height:1.1;font-variant-numeric:tabular-nums;}
-  .stat-l{display:block;font-size:11.5px;color:var(--text-2);margin-top:3px;}
+  /* ===== 概览指标 ===== */
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 16px;}
+  .stat{position:relative;min-width:0;background:var(--card);border-radius:18px;padding:14px 14px 13px;text-align:left;box-shadow:var(--card-shadow);}
+  .stat-l{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--text-2);line-height:1.2;margin:0 0 8px;padding-right:30px;}
+  .stat-n{display:block;font-size:25px;font-weight:700;letter-spacing:-.8px;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--text);}
+  .stat-ico{position:absolute;top:11px;right:11px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);}
+  .stat-ico svg{width:15px;height:15px;display:block;}
+  /* ===== 面板与操作栏 ===== */
   .panels{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-ms-overflow-style:none;transition:height .34s cubic-bezier(.32,.72,0,1);}
   .panels::-webkit-scrollbar{display:none;width:0;height:0;}
   .panel{flex:0 0 100%;min-width:0;align-self:flex-start;scroll-snap-align:start;padding:2px 0 12px;}
-  .search{width:100%;border:0;outline:0;background:var(--fill);border-radius:12px;padding:11px 14px;font-family:inherit;font-size:15px;color:var(--text);margin-bottom:10px;}
+  .panel-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 2px 12px;}
+  .panel-heading{min-width:0;flex:1 1 auto;}
+  .panel-title{margin:0;font-size:17px;font-weight:700;letter-spacing:-.2px;line-height:1.3;color:var(--text);}
+  .panel-sub{margin:3px 0 0;font-size:12.5px;color:var(--text-2);line-height:1.45;}
+  .panel-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto;min-width:0;}
+  .panel-tools:has(.search){flex:1 1 260px;max-width:360px;}
+  .panel-tools .search{margin:0;flex:1;min-width:0;max-width:none;}
+  .panel-tools .btn-inline{width:auto;height:42px;margin:0;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;white-space:nowrap;flex:0 0 auto;}
+  .panel-tools .btn-inline svg{width:16px;height:16px;flex:0 0 auto;}
+  /* ===== 侧栏导航 ===== */
+  .side-card{background:transparent;}
+  .side-label,.side-me,.side-sep,.tab-ico,.tab-n{display:none;}
+  #tabs{height:40px;margin:0 0 14px;}
+  #tabs button{height:34px;}
+  .content{min-width:0;}
+  /* ===== 列表与表单控件 ===== */
+  .search{width:100%;height:42px;border:0;outline:0;background:var(--fill);border-radius:12px;padding:0 13px;font-family:inherit;font-size:15px;color:var(--text);margin:0;}
   .search::placeholder{color:var(--text-3);}
   .u-row{display:flex;align-items:center;gap:11px;padding:11px 14px;position:relative;cursor:pointer;}
   .u-row + .u-row::before{content:'';position:absolute;top:0;left:60px;right:0;height:.5px;background:var(--sep);}
@@ -193,7 +205,7 @@
   .mail-to b{font-weight:650;}
   .mail-tip{font-size:12px;color:var(--text-3);line-height:1.5;margin:-2px 0 14px;}
   /* 私信入口只在电脑端后台保留 */
-  @media (max-width:999px){ .mini.mail{display:none;} }
+  @media (max-width:899px){ .mini.mail{display:none;} }
   .cat-row{display:flex;align-items:center;gap:10px;padding:12px 16px;position:relative;}
   .cat-row + .cat-row::before{content:'';position:absolute;top:0;left:16px;right:0;height:.5px;background:var(--sep);}
   .cat-name{flex:1;font-size:15.5px;letter-spacing:-.2px;border:0;background:transparent;color:var(--text);font-family:inherit;padding:4px 0;outline:0;min-width:0;}
@@ -209,40 +221,78 @@
   .fld input::placeholder{color:var(--text-3);}
   .fld .seg{height:38px;}
   .fld .seg button{font-size:14px;}
-  .fld-sw{display:flex;align-items:center;justify-content:space-between;background:var(--fill);border-radius:12px;padding:11px 14px;margin-bottom:12px;}
-  .fld-sw span{font-size:14px;}
+  .fld-sw{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--fill);border-radius:12px;padding:11px 14px;margin-bottom:12px;}
+  .fld-sw span{font-size:14px;min-width:0;}
   .sheet .primary{margin-top:4px;}
-  @media (min-width:900px){ .sect-label{padding-left:8px;} }
-  @media (max-width:999px){ #tabs{margin-bottom:12px;} .side-label{display:none;} }
-
-  /* ===== 桌面端（>=1000px）：侧栏导航 + 宽内容区 ===== */
-  @media (min-width:1000px){
-    body{padding:0;align-items:stretch;background:var(--bg);}
-    html[data-theme="dark"] body{background:#000;}
-    .page{max-width:none;width:100%;min-height:100dvh;border-radius:0;box-shadow:none;overflow:visible;}
-    .top{height:60px;padding:0 30px;border-bottom:.5px solid var(--sep);background:var(--card);}
-    .logo{width:28px;height:28px;font-size:12px;}
-    .name{font-size:16px;}
-    .wrap{max-width:1180px;margin:0 auto;width:100%;padding:24px 30px 56px;}
+  /* 编辑用户：宽屏双列，减少弹层高度 */
+  .form-grid,.toggle-grid{display:grid;grid-template-columns:1fr;}
+  .toggle-grid .fld-sw:last-child{margin-bottom:12px;}
+  .form-actions .primary{margin-top:0;}
+  .action-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  @media (min-width:600px){
+    .form-grid{grid-template-columns:1fr 1fr;column-gap:12px;}
+    .toggle-grid{grid-template-columns:1fr 1fr;column-gap:12px;}
+    .action-row{gap:10px;}
+    #editWrap .sheet{width:min(580px,100%);}
+  }
+  @media (max-width:599px){
+    .panel-head{align-items:center;}
+    .panel-title{font-size:16px;}
+    .panel-sub{font-size:12px;}
+    .panel-tools:has(.search){flex:1 0 100%;max-width:none;}
+    .panel-tools .btn-inline{height:38px;padding:0 13px;font-size:13.5px;}
+    .stat{padding:12px 11px 11px;border-radius:16px;}
+    .stat-l{font-size:11px;padding-right:24px;margin-bottom:6px;}
+    .stat-n{font-size:21px;}
+    .stat-ico{top:9px;right:9px;width:24px;height:24px;border-radius:8px;}
+    .stat-ico svg{width:13px;height:13px;}
+    .sheet{padding-bottom:calc(14px + env(safe-area-inset-bottom,0));}
+    .grip{margin:2px auto 8px;}
+    .sheet-body{padding:0 16px 4px;}
+    .fld{margin-bottom:8px;}
+    .fld-sw,.toggle-grid .fld-sw:last-child{margin-bottom:8px;padding-top:10px;padding-bottom:10px;}
+    .action-row{gap:8px;}
+    .form-actions .danger{margin-top:8px;}
+  }
+  @media (max-width:360px){
+    .stat{padding:11px 10px 10px;}
+    .stat-n{font-size:20px;}
+  }
+  @media (min-width:900px){
+    .wrap{max-width:1200px;padding:28px 32px 64px;}
     .title{font-size:30px;letter-spacing:-.9px;padding:0;}
     .subtitle{padding:0;margin:6px 0 20px;}
-    .stats{max-width:760px;gap:14px;margin:0 0 22px;}
-    .stat{padding:16px 10px 14px;border-radius:16px;}
-    .stat-n{font-size:26px;}
+    .stats{gap:14px;margin:0 0 22px;}
+    .stat{padding:16px 18px 15px;border-radius:16px;}
+    .stat-l{margin:0 0 9px;padding-right:36px;font-size:12px;}
+    .stat-n{font-size:28px;}
+    .stat-ico{top:14px;right:16px;width:32px;height:32px;border-radius:10px;}
+    .stat-ico svg{width:16px;height:16px;}
     .alert,.ok-tip{margin-left:0;margin-right:0;}
-
-    .layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:26px;align-items:start;}
-    .side{position:sticky;top:84px;}
-    .side-label{display:block;font-size:11.5px;font-weight:700;letter-spacing:.6px;color:var(--text-3);padding:0 8px 8px;text-transform:uppercase;}
-    .side .seg{height:auto;flex-direction:column;background:transparent;padding:0;gap:2px;}
-    .side .seg button{flex:0 0 auto;height:38px;display:flex;align-items:center;border-radius:9px;padding:0 12px;font-size:13.5px;font-weight:600;color:var(--text-2);text-align:left;box-shadow:none;}
-    .side .seg button:hover{background:var(--fill);color:var(--text);}
-    .side .seg button.on{background:var(--card);color:var(--text);box-shadow:var(--card-shadow);}
-
+    .layout{display:grid;grid-template-columns:228px minmax(0,1fr);gap:28px;align-items:start;}
+    .side{position:sticky;top:82px;}
+    .side-card{background:var(--card);border-radius:18px;padding:12px 10px 10px;box-shadow:var(--card-shadow);}
+    .side-label{display:block;font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--text-3);padding:4px 10px 8px;text-transform:uppercase;}
+    #tabs{height:auto;flex-direction:column;background:transparent;padding:0;gap:2px;margin:0;}
+    #tabs button{width:100%;flex:0 0 auto;height:42px;display:flex;align-items:center;justify-content:flex-start;gap:10px;border-radius:10px;padding:0 10px;font-size:13.5px;text-align:left;box-shadow:none;}
+    #tabs button:hover{background:var(--fill);color:var(--text);}
+    #tabs button.on{background:var(--accent-soft);color:var(--accent);box-shadow:none;}
+    .tab-ico{display:grid;place-items:center;width:18px;height:18px;flex:0 0 18px;}
+    .tab-ico svg{width:17px;height:17px;}
+    .tab-txt{flex:1;min-width:0;}
+    .tab-n{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;padding:0 6px;border-radius:999px;background:var(--fill);color:var(--text-2);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;}
+    #tabs button.on .tab-n{background:rgba(255,255,255,.55);color:var(--accent);}
+    html[data-theme="dark"] #tabs button.on .tab-n{background:rgba(255,255,255,.1);}
+    .side-sep{display:block;height:1px;background:var(--sep);margin:10px 8px;}
+    .side-me{display:flex;align-items:center;gap:10px;padding:4px 8px;}
+    .side-av{width:32px;height:32px;border-radius:50%;flex:0 0 32px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:12px;font-weight:700;}
+    .side-me-info{min-width:0;display:flex;flex-direction:column;line-height:1.35;}
+    .side-me-info b{font-size:13px;font-weight:650;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .side-me-info small{font-size:11px;color:var(--text-2);}
     .panels{display:block;overflow:visible;height:auto !important;transition:none;scroll-snap-type:none;}
     .panels .panel{display:none;padding:0;}
     .panels .panel.on{display:block;}
-    .search{font-size:14px;padding:10px 13px;margin-bottom:12px;max-width:420px;}
+    .search{font-size:14px;padding:0 13px;}
     .u-row{padding:12px 16px;}
     .u-name{font-size:14.5px;}
     .group{max-width:100%;}
@@ -261,40 +311,71 @@
 
     <div id="main" style="display:none">
       <div class="stats">
-        <div class="stat"><span class="stat-n" id="stUsers">–</span><span class="stat-l">用户</span></div>
-        <div class="stat"><span class="stat-n" id="stPosts">–</span><span class="stat-l">帖子</span></div>
-        <div class="stat"><span class="stat-n" id="stComments">–</span><span class="stat-l">评论</span></div>
+        <div class="stat">
+          <span class="stat-l">用户</span>
+          <span class="stat-n" id="stUsers">–</span>
+          <span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20"/><circle cx="9" cy="7" r="3.2"/><path d="M22 20v-1.5a4 4 0 0 0-3-3.87M16.5 4.13a3.2 3.2 0 0 1 0 6.2"/></svg></span>
+        </div>
+        <div class="stat">
+          <span class="stat-l">帖子</span>
+          <span class="stat-n" id="stPosts">–</span>
+          <span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+        </div>
+        <div class="stat">
+          <span class="stat-l">评论</span>
+          <span class="stat-n" id="stComments">–</span>
+          <span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a9 9 0 0 1 9-9h1a8 8 0 0 1 8 8z"/><path d="M8.5 12h.01M12.5 12h.01M16.5 12h.01"/></svg></span>
+        </div>
       </div>
 
       <div class="layout">
         <aside class="side">
-          <div class="side-label">管理</div>
-          <div class="seg" id="tabs">
-            <button data-tab="0" class="on">用户</button>
-            <button data-tab="1">分类</button>
-            <button data-tab="2">设置</button>
-            <button data-tab="3">帖子</button>
+          <div class="side-card">
+            <div class="side-label">管理菜单</div>
+            <div class="seg" id="tabs">
+              <button type="button" data-tab="0" class="on"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20"/><circle cx="9" cy="7" r="3.2"/><path d="M22 20v-1.5a4 4 0 0 0-3-3.87M16.5 4.13a3.2 3.2 0 0 1 0 6.2"/></svg></span><span class="tab-txt">用户</span><span class="tab-n" id="tabCountUsers">–</span></button>
+              <button type="button" data-tab="1"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="tab-txt">分类</span><span class="tab-n" id="tabCountCats">–</span></button>
+              <button type="button" data-tab="2"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M4 12h4M12 12h8"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/><circle cx="10" cy="12" r="2"/></svg></span><span class="tab-txt">设置</span></button>
+              <button type="button" data-tab="3"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><span class="tab-txt">帖子</span><span class="tab-n" id="tabCountPosts">–</span></button>
+            </div>
+            <div class="side-sep" aria-hidden="true"></div>
+            <div class="side-me">
+              <div class="side-av" id="sideAv">A</div>
+              <div class="side-me-info"><b id="sideName">管理员</b><small>管理员账号</small></div>
+            </div>
           </div>
         </aside>
         <section class="content">
-      <div class="panels" id="panels">
-        <div class="panel">
-          <input class="search" id="search" placeholder="搜索用户名或邮箱">
-          <div class="group" id="userList"><div class="empty">加载中…</div></div>
-        </div>
-        <div class="panel">
-          <div class="group" id="catList"><div class="empty">加载中…</div></div>
-          <button class="ghost" id="addCat">新增分类</button>
-        </div>
-        <div class="panel">
-          <div class="group" id="setList"></div>
-          <button class="primary" id="saveSettings">保存设置</button>
-        </div>
-        <div class="panel">
-          <input class="search" id="pSearch" placeholder="搜索标题或作者">
-          <div class="group" id="postList"><div class="empty">加载中…</div></div>
-        </div>
-      </div>
+          <div class="panels" id="panels">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-heading"><h2 class="panel-title">用户管理</h2><p class="panel-sub" id="userCount">加载中…</p></div>
+                <div class="panel-tools"><input class="search" id="search" placeholder="搜索用户名或邮箱" aria-label="搜索用户名或邮箱"></div>
+              </div>
+              <div class="group" id="userList"><div class="empty">加载中…</div></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-heading"><h2 class="panel-title">分类管理</h2><p class="panel-sub" id="catCount">加载中…</p></div>
+                <div class="panel-tools"><button class="ghost btn-inline" id="addCat" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新增分类</button></div>
+              </div>
+              <div class="group" id="catList"><div class="empty">加载中…</div></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-heading"><h2 class="panel-title">站点设置</h2><p class="panel-sub">注册验证与管理员通知开关</p></div>
+                <div class="panel-tools"><button class="primary btn-inline" id="saveSettings" type="button">保存设置</button></div>
+              </div>
+              <div class="group" id="setList"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-heading"><h2 class="panel-title">帖子管理</h2><p class="panel-sub" id="postCount">加载中…</p></div>
+                <div class="panel-tools"><input class="search" id="pSearch" placeholder="搜索标题或作者" aria-label="搜索标题或作者"></div>
+              </div>
+              <div class="group" id="postList"><div class="empty">加载中…</div></div>
+            </div>
+          </div>
         </section>
       </div>
     </div>
@@ -305,17 +386,25 @@
     <div class="grip"></div>
     <div class="sheet-head"><h3>编辑用户</h3><button class="sheet-done" id="editDone">关闭</button></div>
     <div class="sheet-body">
-      <div class="fld"><label>邮箱</label><input id="eEmail" type="email" placeholder="name@example.com"></div>
-      <div class="fld"><label>用户名</label><input id="eUsername" maxlength="20" placeholder="用户名"></div>
-      <div class="fld"><label>头像链接</label><input id="eAvatar" placeholder="https://..."></div>
-      <div class="fld"><label>新密码（留空不修改）</label><input id="ePassword" type="text" placeholder="至少 8 位"></div>
-      <div class="fld"><label>角色</label><div class="seg" id="eRole"><button data-role="user">普通用户</button><button data-role="admin">管理员</button></div></div>
-      <div class="fld-sw"><span>可访问「学习交流」分区</span><div class="switch" id="eStudy"></div></div>
-      <div class="fld-sw"><span>已验证邮箱</span><div class="switch" id="eVerified"></div></div>
-      <button class="primary" id="editSave">保存修改</button>
-      <button class="ghost" id="editResend">重发验证邮件</button>
-      <button class="ghost" id="editVerify">手动验证</button>
-      <button class="danger" id="editDelete">删除此用户</button>
+      <div class="form-grid">
+        <div class="fld"><label>邮箱</label><input id="eEmail" type="email" placeholder="name@example.com"></div>
+        <div class="fld"><label>用户名</label><input id="eUsername" maxlength="20" placeholder="用户名"></div>
+        <div class="fld"><label>头像链接</label><input id="eAvatar" placeholder="https://..."></div>
+        <div class="fld"><label>新密码（留空不修改）</label><input id="ePassword" type="text" placeholder="至少 8 位"></div>
+      </div>
+      <div class="fld"><label>角色</label><div class="seg" id="eRole"><button type="button" data-role="user">普通用户</button><button type="button" data-role="admin">管理员</button></div></div>
+      <div class="toggle-grid">
+        <div class="fld-sw"><span>可访问「学习交流」分区</span><div class="switch" id="eStudy" role="switch" aria-checked="true"></div></div>
+        <div class="fld-sw"><span>已验证邮箱</span><div class="switch" id="eVerified" role="switch" aria-checked="false"></div></div>
+      </div>
+      <div class="form-actions">
+        <button class="primary" id="editSave" type="button">保存修改</button>
+        <div class="action-row">
+          <button class="ghost" id="editResend" type="button">重发验证邮件</button>
+          <button class="ghost" id="editVerify" type="button">手动验证</button>
+        </div>
+        <button class="danger" id="editDelete" type="button">删除此用户</button>
+      </div>
     </div>
   </div>
 </div>
@@ -491,6 +580,9 @@
     document.getElementById('denied').style.display = 'block';
   }else{
     document.getElementById('main').style.display = 'block';
+    var sideNameEl = document.getElementById('sideName'), sideAvEl = document.getElementById('sideAv');
+    if(sideNameEl) sideNameEl.textContent = user.username || '管理员';
+    if(sideAvEl) sideAvEl.textContent = initials(user.username || user.email || 'A');
     boot();
   }
 
@@ -536,6 +628,8 @@
       return (p.title || '').toLowerCase().indexOf(q) >= 0 || (p.author_name || '').toLowerCase().indexOf(q) >= 0;
     });
     var box = document.getElementById('postList');
+    var pc = document.getElementById('postCount');
+    if(pc) pc.textContent = q ? ('找到 ' + list.length + ' 篇帖子') : ('最近 ' + posts.length + ' 篇帖子');
     if(!box) return;
     if(!list.length){ box.innerHTML = '<div class="empty">没有匹配的帖子</div>'; fitHeight(); return; }
     box.innerHTML = list.map(function(p){
@@ -589,10 +683,7 @@
         posts = posts.filter(function(x){ return x.id !== id; });
         ok('帖子已删除');
         renderPosts();
-        api('/admin/stats').then(function(d){
-          var st = document.getElementById('stPosts');
-          if(st && d.posts != null) st.textContent = d.posts;
-        }).catch(function(){});
+        refreshStats();
       }).catch(function(err){ showAlert(err.message); });
       return;
     }
@@ -617,7 +708,7 @@
   var panels = document.getElementById('panels');
   var tabs = document.getElementById('tabs');
   var cur = 0;
-  function isWide(){ return window.matchMedia('(min-width:1000px)').matches; }
+  function isWide(){ return window.matchMedia('(min-width:900px)').matches; }
   function paintPanels(){
     var ps = panels.children;
     for(var k=0;k<ps.length;k++) ps[k].classList.toggle('on', k === cur);
@@ -660,11 +751,23 @@
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function initials(s){ return (s || '?').slice(0,1).toUpperCase(); }
 
+  var STAT_IDS = { users: ['stUsers', 'tabCountUsers'], posts: ['stPosts', 'tabCountPosts'], comments: ['stComments'] };
+  function paintStats(d){
+    if(!d) return;
+    for(var sk in STAT_IDS){
+      if(d[sk] == null) continue;
+      for(var si=0; si<STAT_IDS[sk].length; si++){
+        var el = document.getElementById(STAT_IDS[sk][si]);
+        if(el) el.textContent = d[sk];
+      }
+    }
+  }
+  function refreshStats(){
+    return api('/admin/stats').then(function(d){ paintStats(d); fitHeight(); }).catch(function(){});
+  }
   function boot(){
     api('/admin/stats').then(function(d){
-      document.getElementById('stUsers').textContent = d.users != null ? d.users : '–';
-      document.getElementById('stPosts').textContent = d.posts != null ? d.posts : '–';
-      document.getElementById('stComments').textContent = d.comments != null ? d.comments : '–';
+      paintStats(d);
       fitHeight();
     }).catch(function(e){ showAlert(e.message); });
 
@@ -688,6 +791,8 @@
     var list = users;
     if(q) list = users.filter(function(u){ return (u.username||'').toLowerCase().indexOf(q) >= 0 || (u.email||'').toLowerCase().indexOf(q) >= 0; });
     var box = document.getElementById('userList');
+    var uc = document.getElementById('userCount');
+    if(uc) uc.textContent = q ? ('找到 ' + list.length + ' 位用户') : ('共 ' + users.length + ' 位用户');
     if(!list.length){ box.innerHTML = '<div class="empty">没有匹配的用户</div>'; fitHeight(); return; }
     box.innerHTML = list.map(function(u){
       var av = u.avatar_url
@@ -752,6 +857,10 @@
   function loadCats(){
     return api('/categories').then(function(d){
       cats = Array.isArray(d) ? d : (d.categories || []);
+      var cc = document.getElementById('catCount');
+      if(cc) cc.textContent = '共 ' + cats.length + ' 个分类';
+      var catTab = document.getElementById('tabCountCats');
+      if(catTab) catTab.textContent = cats.length;
       var box = document.getElementById('catList');
       if(!cats.length){ box.innerHTML = '<div class="empty">还没有分类</div>'; fitHeight(); return; }
       box.innerHTML = cats.map(function(c){
@@ -943,7 +1052,7 @@
     if(!confirm('确定删除此用户？操作无法撤销。')) return;
     var b = this; b.disabled = true; b.textContent = '删除中…';
     api('/admin/users/' + editId, { method:'DELETE', headers: secHeaders() }).then(function(){
-      closeEdit(); ok('用户已删除'); loadUsers();
+      closeEdit(); ok('用户已删除'); loadUsers(); refreshStats();
     }).catch(function(e){ showAlert(e.message); })
       .then(function(){ b.disabled = false; b.textContent = '删除此用户'; });
   });
