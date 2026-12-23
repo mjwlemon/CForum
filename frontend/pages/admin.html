@@ -521,7 +521,7 @@
     var wrap = document.getElementById('sheetWrap');
     document.getElementById('themeBtn').addEventListener('click', function(){ wrap.classList.add('open'); });
     function close(){ wrap.classList.remove('open'); }
-    document.getElementById('done').addEventListener('click', function(){ close(); try{ renderTurnstile(); }catch(e){} });
+    document.getElementById('done').addEventListener('click', close);
     document.getElementById('scrim').addEventListener('click', close);
     try{ var saved = JSON.parse(localStorage.getItem(LS)||'{}'); if(saved.accent) S.accent=saved.accent; if(saved.theme) S.theme=saved.theme; }catch(e){}
     picker.value = /^#[0-9a-fA-F]{6}$/.test(S.accent) ? S.accent : '#0A84FF';
@@ -546,40 +546,6 @@
     if(/turnstile/i.test(raw)) return '人机验证未通过，请刷新后重试';
     return raw;
   }
-  var tsToken='', tsSiteKey='', tsEnabled=false;
-  function loadTurnstile(){
-    return new Promise(function(resolve, reject){
-      if(window.turnstile) return resolve();
-      var s=document.createElement('script');
-      s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      s.async=true; s.defer=true;
-      s.onload=function(){ resolve(); };
-      s.onerror=function(){ reject(new Error('turnstile load failed')); };
-      document.head.appendChild(s);
-    });
-  }
-  function renderTurnstile(){
-    if(!tsEnabled || !tsSiteKey) return;
-    loadTurnstile().then(function(){
-      var box=document.getElementById('ts');
-      if(!box) return;
-      box.innerHTML='';
-      try{
-        window.turnstile.render(box, {
-          sitekey: tsSiteKey,
-          theme: document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light',
-          callback: function(t){ tsToken=t; }
-        });
-      }catch(e){}
-    }).catch(function(){});
-  }
-  function resetTurnstile(){ tsToken=''; try{ if(window.turnstile) window.turnstile.reset(); }catch(e){} }
-  fetch(API + '/api/config').then(function(r){ return r.json(); }).then(function(cfg){
-    tsEnabled = !!(cfg && cfg.turnstile_enabled);
-    tsSiteKey = (cfg && cfg.turnstile_site_key) || '';
-    if(tsEnabled && tsSiteKey) renderTurnstile();
-  }).catch(function(){});
-
   var user = null, token = '';
   try{ user = JSON.parse(localStorage.getItem('user') || 'null'); }catch(e){}
   try{ token = localStorage.getItem('token') || ''; }catch(e){}
@@ -591,14 +557,12 @@
     var sideNameEl = document.getElementById('sideName'), sideAvEl = document.getElementById('sideAv');
     if(sideNameEl) sideNameEl.textContent = user.username || '管理员';
     if(sideAvEl) sideAvEl.textContent = initials(user.username || user.email || 'A');
-    boot();
   }
 
   var okTip = document.getElementById('okTip');
   function ok(msg){ okTip.textContent = msg; okTip.className = 'ok-tip show'; hideAlert(); clearTimeout(okTip._t); okTip._t = setTimeout(function(){ okTip.className = 'ok-tip'; }, 2600); }
   function api(path, opts){
-    opts = opts || {};
-    opts.headers = Object.assign({ 'Authorization': 'Bearer ' + token }, opts.headers || {});
+    opts = Object.assign({}, opts || {}, { headers: Object.assign({ 'Authorization': 'Bearer ' + token }, (opts && opts.headers) || {}) });
     return fetch(API + '/api' + path, opts).then(function(res){
       return res.text().then(function(t){
         var d = {}; try{ d = t ? JSON.parse(t) : {}; }catch(e){ d = {}; }
@@ -667,7 +631,14 @@
   function closeMove(){ document.getElementById('moveWrap').classList.remove('open'); }
 
   var pSearchEl = document.getElementById('pSearch');
-  if(pSearchEl) pSearchEl.addEventListener('input', renderPosts);
+  function frameThrottle(fn){
+    var pending = 0;
+    return function(){
+      if(pending) return;
+      pending = requestAnimationFrame(function(){ pending = 0; fn(); });
+    };
+  }
+  if(pSearchEl) pSearchEl.addEventListener('input', frameThrottle(renderPosts));
   var postListEl = document.getElementById('postList');
   if(postListEl) postListEl.addEventListener('click', function(e){
     var b = e.target.closest('button[data-act]'); if(!b) return;
@@ -749,9 +720,12 @@
       fitHeight();
     }, 80);
   });
-  window.addEventListener('resize', function(){ goTab(cur, false); });
+  window.addEventListener('resize', frameThrottle(function(){ goTab(cur, false); }));
   window.addEventListener('load', fitHeight);
-  setInterval(fitHeight, 700);
+  if(window.ResizeObserver){
+    var panelRO = new ResizeObserver(fitHeight);
+    for(var pr=0; pr<panels.children.length; pr++) panelRO.observe(panels.children[pr]);
+  }
 
   /* ---------- 数据 ---------- */
   var users = [], cats = [], posts = [], settings = { turnstile_enabled:false, notify_on_user_delete:false, notify_on_username_change:false, notify_on_avatar_change:false, notify_on_manual_verify:false };
@@ -818,7 +792,7 @@
     }).join('');
     fitHeight();
   }
-  document.getElementById('search').addEventListener('input', renderUsers);
+  document.getElementById('search').addEventListener('input', frameThrottle(renderUsers));
 
   document.getElementById('userList').addEventListener('click', function(e){
     var mailBtn = e.target.closest('[data-mail]');
@@ -994,7 +968,7 @@
     editVerified = u.verified ? 1 : 0;
     editStudy = (u.study_access === undefined ? 1 : (Number(u.study_access) !== 0 ? 1 : 0));
     paintRole(); paintVerified(); paintStudy();
-    document.getElementById('editWrap').classList.add('open');
+    editWrap.classList.add('open');
   }
   function closeEdit(){ editWrap.classList.remove('open'); }
   document.getElementById('editDone').addEventListener('click', closeEdit);
@@ -1065,6 +1039,7 @@
       .then(function(){ b.disabled = false; b.textContent = '删除此用户'; });
   });
 
+  if(isAdmin) boot();
 </script>
 </body>
 </html>
