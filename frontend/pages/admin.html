@@ -78,8 +78,10 @@
   .sheet-wrap.open .sheet{transform:translateY(0);}
   .grip{width:38px;height:5px;border-radius:3px;background:var(--sep);margin:2px auto 12px;}
   .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:0 20px 14px;}
-  .sheet-head h3{margin:0;font-size:19px;font-weight:700;letter-spacing:-.35px;}
-  .sheet-done{border:0;background:var(--fill);color:var(--accent);font-family:inherit;font-size:14px;font-weight:650;padding:7px 15px;border-radius:16px;cursor:pointer;}
+  .sheet-head{gap:12px;}
+  .sheet-head h3{margin:0;font-size:19px;font-weight:700;letter-spacing:-.35px;line-height:1.3;min-width:0;}
+  .sheet-done{border:0;background:var(--fill);color:var(--accent);font-family:inherit;font-size:14px;font-weight:650;height:34px;padding:0 15px;border-radius:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;line-height:1;flex:0 0 auto;transition:background .18s ease,transform .18s ease;}
+  .sheet-done:active{transform:scale(.97);}
   .sheet-sec{padding:0 20px 20px;}
   .sheet-label{font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:11px;letter-spacing:.2px;}
   .swatches{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
@@ -114,6 +116,8 @@
     .sheet-wrap .sheet{position:relative;left:auto;right:auto;top:auto;bottom:auto;margin:0;width:min(520px,100%);max-width:100%;max-height:calc(100dvh - 48px);padding:0 0 16px;border:1px solid var(--sep);border-radius:22px;transform:translateY(10px) scale(.985);opacity:0;transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .2s ease;box-shadow:0 30px 70px -34px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.04);}
     .sheet-wrap.open .sheet{transform:translateY(0) scale(1);opacity:1;}
     .sheet-wrap .grip{display:none;}
+    .sheet-wrap .sheet-head{padding:16px 20px 12px;}
+    .sheet-wrap .sheet-done{height:36px;}
     html[data-theme="dark"] .sheet-wrap .sheet{box-shadow:0 30px 70px -34px #000,0 0 0 1px rgba(255,255,255,.07);}
   }
 
@@ -253,6 +257,10 @@
     .fld-sw,.toggle-grid .fld-sw:last-child{margin-bottom:8px;padding-top:10px;padding-bottom:10px;}
     .action-row{gap:8px;}
     .form-actions .danger{margin-top:8px;}
+    .fld input{padding:10px 12px;}
+    .primary{padding:12px 15px;}
+    .ghost{padding:10px 13px;}
+    .danger{padding:10px 13px;}
   }
   @media (max-width:360px){
     .stat{padding:11px 10px 10px;}

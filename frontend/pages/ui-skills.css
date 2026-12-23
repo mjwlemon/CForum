@@ -4094,6 +4094,21 @@ html[data-ui-version="new"] body:has(.stats) #saveSettings {
   margin-top: 0 !important;
   box-shadow: none !important;
 }
+html[data-ui-version="new"] body:has(.stats) .sheet-done {
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 0 14px !important;
+  font-size: 13.5px !important;
+}
+@media (min-width: 600px) {
+  html[data-ui-version="new"] body:has(.stats) .sheet-wrap .sheet-head {
+    padding: 16px 20px 12px !important;
+  }
+  html[data-ui-version="new"] body:has(.stats) .sheet-wrap .sheet-done {
+    min-height: 36px !important;
+    height: 36px !important;
+  }
+}
 @media (min-width: 900px) {
   html[data-ui-version="new"] body:has(.stats) .wrap {
     max-width: 1200px !important;
@@ -4265,7 +4280,10 @@ html[data-ui-version="new"] body:has(.stats) #saveSettings {
     padding: 0 13px !important;
   }
   html[data-ui-version="new"] body:has(.stats) #editWrap .sheet .grip {
-    margin-bottom: 8px !important;
+    margin-bottom: 6px !important;
+  }
+  html[data-ui-version="new"] body:has(.stats) .sheet-wrap .sheet-head {
+    padding: 0 20px 12px !important;
   }
   html[data-ui-version="new"] body:has(.stats) #editWrap .fld {
     margin-bottom: 8px !important;
